@@ -1,0 +1,873 @@
+/* ═══════════════════════════════════════════════════════════════
+   Ders Programı — arayüz mantığı
+   ═══════════════════════════════════════════════════════════════ */
+
+const GUN_ADI = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const GUN_KISA = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const AY_KISA = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+const AY_UZUN = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+                 "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
+let D = null;                 // sunucudan gelen durum
+let aktifHafta = "";          // YYYY-MM-DD (pazartesi)
+let seciliDers = null;        // düzenlenen ders
+let seciliOgrenci = null;     // düzenlenen öğrenci
+let secimOgrenciId = 0;       // ders penceresindeki seçim
+let secimDurum = "planli";
+let secimArsiv = 0;           // öğrenci penceresindeki arşiv durumu
+let yeniDers = null;          // {tarih, baslangic}
+let ogrenciArama = "";        // sağ raydaki arama metni
+let arsivGoster = false;      // ray arşiv görünümünde mi
+
+const trKucuk = (s) => String(s).toLocaleLowerCase("tr-TR");
+const adSirala = (a, b) => a.ad.localeCompare(b.ad, "tr");
+
+const $ = (s, k = document) => k.querySelector(s);
+const $$ = (s, k = document) => [...k.querySelectorAll(s)];
+
+/* ── yardımcılar ─────────────────────────────────────────── */
+
+const ss = (dk) =>
+  String(Math.floor(dk / 60)).padStart(2, "0") + ":" + String(dk % 60).padStart(2, "0");
+
+const gunEkle = (iso, n) => {
+  const t = new Date(iso + "T12:00:00");
+  t.setDate(t.getDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+
+const pazartesiBul = (d) => {
+  const t = new Date(d);
+  t.setHours(12, 0, 0, 0);
+  t.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  return t.toISOString().slice(0, 10);
+};
+
+const baslikHarf = (ad) =>
+  ad.trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toLocaleUpperCase("tr-TR");
+
+function haftaNo(iso) {
+  const t = new Date(iso + "T12:00:00");
+  const per = new Date(t);
+  per.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7));
+  const ilk = new Date(per.getFullYear(), 0, 4);
+  return 1 + Math.round(((per - ilk) / 86400000 - 3 + ((ilk.getDay() + 6) % 7)) / 7);
+}
+
+function bildir(metin) {
+  const b = $("#bildirim");
+  b.textContent = metin;
+  b.classList.add("bildirim--acik");
+  clearTimeout(bildir.zaman);
+  bildir.zaman = setTimeout(() => b.classList.remove("bildirim--acik"), 2400);
+}
+
+async function iste(yol, secenek = {}) {
+  const cevap = await fetch(yol, {
+    headers: { "Content-Type": "application/json" },
+    ...secenek,
+    body: secenek.govde ? JSON.stringify(secenek.govde) : undefined,
+  });
+  const veri = await cevap.json().catch(() => ({}));
+  if (!cevap.ok) throw new Error(veri.hata || "Bir sorun oluştu.");
+  return veri;
+}
+
+/* ── veri yükleme ────────────────────────────────────────── */
+
+async function yukle() {
+  D = await iste("/api/durum?hafta=" + encodeURIComponent(aktifHafta));
+  aktifHafta = D.haftaBasi;
+  cizBaslik();
+  cizIzgara();
+  cizOgrenciler();
+  cizSaatler();
+  cizOdemeler();
+}
+
+/* ── başlık ──────────────────────────────────────────────── */
+
+function cizBaslik() {
+  const b = new Date(D.gunler[0] + "T12:00:00");
+  const s = new Date(D.gunler[6] + "T12:00:00");
+  const ayniAy = b.getMonth() === s.getMonth();
+  const metin = ayniAy
+    ? `${b.getDate()}–${s.getDate()} ${AY_UZUN[b.getMonth()]} ${s.getFullYear()}`
+    : `${b.getDate()} ${AY_KISA[b.getMonth()]} – ${s.getDate()} ${AY_KISA[s.getMonth()]} ${s.getFullYear()}`;
+
+  $("#haftaAralik").textContent = metin;
+  $("#haftaNot").textContent = `${haftaNo(D.haftaBasi)}. hafta`;
+
+  $("#statDers").textContent = D.ozet.ders;
+  $("#statSaat").textContent = (D.ozet.dakika / 60).toFixed(D.ozet.dakika % 60 ? 1 : 0);
+  $("#statOgrenci").textContent = D.ogrenciler.filter((o) => !o.arsiv).length;
+}
+
+/* ── takvim ızgarası ─────────────────────────────────────── */
+
+function cizIzgara() {
+  const izgara = $("#izgara");
+  izgara.innerHTML = "";
+
+  const dilim = Number(D.ayarlar.dilim || 60);
+  const satirYuk = Math.round(22 + dilim * 0.7);
+  document.documentElement.style.setProperty("--satir", satirYuk + "px");
+
+  // görünecek zaman aralığı
+  const acikGunler = D.saatler.filter((s) => s.aktif);
+  let enAz = acikGunler.length ? Math.min(...acikGunler.map((s) => s.baslangic)) : 9 * 60;
+  let enCok = acikGunler.length ? Math.max(...acikGunler.map((s) => s.bitis)) : 18 * 60;
+  for (const d of D.dersler) {
+    enAz = Math.min(enAz, d.baslangic);
+    enCok = Math.max(enCok, d.baslangic + d.sure);
+  }
+  enAz = Math.floor(enAz / dilim) * dilim;
+  enCok = Math.ceil(enCok / dilim) * dilim;
+  const satirSayisi = Math.max(1, (enCok - enAz) / dilim);
+
+  izgara.style.gridTemplateRows = `auto repeat(${satirSayisi}, var(--satir))`;
+
+  // köşe
+  const kose = document.createElement("div");
+  kose.className = "kose";
+  izgara.append(kose);
+
+  // gün başlıkları
+  D.gunler.forEach((tarih, i) => {
+    const t = new Date(tarih + "T12:00:00");
+    const bugun = tarih === D.bugun;
+    const kapali = !D.saatler[i].aktif;
+    const el = document.createElement("div");
+    el.className = "gun-bas" + (bugun ? " gun-bas--bugun" : "") + (kapali ? " gun-bas--kapali" : "");
+    el.style.setProperty("--i", i);
+    el.style.gridColumn = i + 2;
+    el.innerHTML =
+      `<div class="gun-bas__ad">${GUN_ADI[i]}</div>` +
+      `<div class="gun-bas__tarih"><b>${t.getDate()}</b><i>${AY_KISA[t.getMonth()]}</i></div>`;
+    izgara.append(el);
+  });
+
+  // saat etiketleri
+  for (let r = 0; r < satirSayisi; r++) {
+    const dk = enAz + r * dilim;
+    const el = document.createElement("div");
+    el.className = "saat-etiket" +
+      (dk % 60 === 0 ? " saat-etiket--tam" : "") +
+      (r === 0 ? " saat-etiket--ilk" : "");
+    el.style.gridColumn = 1;
+    el.style.gridRow = r + 2;
+    el.innerHTML = `<span>${ss(dk)}</span>`;
+    izgara.append(el);
+  }
+
+  // dersleri yerleştir
+  const yerlesim = new Map();   // "gun-satir" → {dersler, span}
+  const kapli = new Set();      // "gun-satir"
+
+  const siraliDersler = [...D.dersler].sort((a, b) => a.baslangic - b.baslangic);
+  for (const ders of siraliDersler) {
+    const gun = D.gunler.indexOf(ders.tarih);
+    if (gun < 0) continue;
+    const satir = Math.floor((ders.baslangic - enAz) / dilim);
+    const span = Math.max(1, Math.round(ders.sure / dilim));
+    const anahtar = gun + "-" + satir;
+    if (!yerlesim.has(anahtar)) yerlesim.set(anahtar, { dersler: [], span });
+    const yer = yerlesim.get(anahtar);
+    yer.dersler.push(ders);
+    yer.span = Math.max(yer.span, span);
+    for (let k = 0; k < span; k++) kapli.add(gun + "-" + (satir + k));
+  }
+
+  const ogrHarita = new Map(D.ogrenciler.map((o) => [o.id, o]));
+
+  for (let g = 0; g < 7; g++) {
+    const saat = D.saatler[g];
+    const bugun = D.gunler[g] === D.bugun;
+
+    for (let r = 0; r < satirSayisi; r++) {
+      const anahtar = g + "-" + r;
+      const dk = enAz + r * dilim;
+
+      if (yerlesim.has(anahtar)) {
+        const yer = yerlesim.get(anahtar);
+        const kutu = document.createElement("div");
+        kutu.style.gridColumn = g + 2;
+        kutu.style.gridRow = `${r + 2} / span ${Math.min(yer.span, satirSayisi - r)}`;
+        kutu.style.display = "flex";
+        kutu.style.flexDirection = "column";
+        kutu.style.borderRight = "1px solid var(--cetvel)";
+        kutu.style.background = bugun ? "#FFFDF7" : "var(--kagit-2)";
+        kutu.style.minHeight = "0";
+        const kisa = yer.span < 2 || yer.dersler.length > 1;
+        yer.dersler.forEach((ders) =>
+          kutu.append(dersKutusu(ders, ogrHarita.get(ders.ogrenci), g, kisa)));
+        izgara.append(kutu);
+        continue;
+      }
+      if (kapli.has(anahtar)) continue;
+
+      const acik = saat.aktif && dk >= saat.baslangic && dk < saat.bitis;
+      const el = document.createElement(acik ? "button" : "div");
+      el.className = "hucre" +
+        (dk % 60 === 0 ? " hucre--tam" : "") +
+        (acik ? " hucre--acik" : " hucre--kapali") +
+        (bugun && acik ? " hucre--bugun" : "");
+      el.style.setProperty("--i", g);
+      el.style.gridColumn = g + 2;
+      el.style.gridRow = r + 2;
+      if (acik) {
+        el.type = "button";
+        el.title = `${GUN_ADI[g]} ${ss(dk)} — ders ekle`;
+        el.addEventListener("click", () => dersPenceresiAc(null, D.gunler[g], dk));
+      }
+      izgara.append(el);
+    }
+  }
+
+  // şu anki saat çizgisi
+  const bugunIndex = D.gunler.indexOf(D.bugun);
+  if (bugunIndex >= 0) {
+    const sar = document.createElement("div");
+    sar.id = "simdiSarici";
+    sar.style.gridColumn = bugunIndex + 2;
+    sar.style.gridRow = `2 / span ${satirSayisi}`;
+    sar.style.position = "relative";
+    sar.style.pointerEvents = "none";
+    sar.style.zIndex = "5";
+    sar.innerHTML = `<div class="simdi"></div>`;
+    izgara.append(sar);
+    izgara.dataset.enAz = enAz;
+    izgara.dataset.enCok = enCok;
+    simdiCizgisiniTazele();
+  }
+}
+
+/* Sadece "şu an" çizgisini oynatır; ızgarayı yeniden çizmez. */
+function simdiCizgisiniTazele() {
+  const sar = document.getElementById("simdiSarici");
+  if (!sar) return;
+  const izgara = $("#izgara");
+  const enAz = Number(izgara.dataset.enAz);
+  const enCok = Number(izgara.dataset.enCok);
+  const simdi = new Date();
+  const dk = simdi.getHours() * 60 + simdi.getMinutes();
+  const gorunur = dk >= enAz && dk <= enCok;
+  sar.hidden = !gorunur;
+  if (gorunur) {
+    sar.firstChild.style.top = ((dk - enAz) / (enCok - enAz)) * 100 + "%";
+  }
+}
+
+function dersKutusu(ders, ogrenci, gunIndex, kisa) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "ders" +
+    (ders.durum !== "planli" ? " ders--" + ders.durum : "") +
+    (kisa ? " ders--kisa" : "");
+  el.style.setProperty("--renk", ogrenci ? ogrenci.renk : "#8B857A");
+  el.style.setProperty("--i", gunIndex);
+  el.style.flex = "1";
+  el.innerHTML =
+    `<span class="ders__saat">${ss(ders.baslangic)} – ${ss(ders.baslangic + ders.sure)}</span>` +
+    `<span class="ders__ad">${kacir(ogrenci ? ogrenci.ad : "Silinmiş öğrenci")}</span>` +
+    (ders.konu ? `<span class="ders__konu">${kacir(ders.konu)}</span>` : "");
+  el.addEventListener("click", () => dersPenceresiAc(ders));
+  return el;
+}
+
+const kacir = (s) =>
+  String(s).replace(/[&<>"]/g, (k) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[k]));
+
+/* ── öğrenci listesi ─────────────────────────────────────── */
+
+function cizOgrenciler() {
+  const liste = $("#ogrenciListesi");
+  const q = trKucuk(ogrenciArama).trim();
+
+  const aktifSayi = D.ogrenciler.filter((o) => !o.arsiv).length;
+  const arsivSayi = D.ogrenciler.length - aktifSayi;
+
+  $("#ogrenciSayisi").textContent = arsivGoster ? arsivSayi : aktifSayi;
+  $("#arsivBtn").textContent = arsivGoster ? "← Öğrenciler" : `Arşiv (${arsivSayi})`;
+  $("#arsivBtn").setAttribute("aria-pressed", String(arsivGoster));
+  $("#aramaTemizle").hidden = !ogrenciArama;
+
+  let kayit = D.ogrenciler.filter((o) => (arsivGoster ? o.arsiv : !o.arsiv));
+  if (q) {
+    kayit = kayit.filter((o) =>
+      trKucuk(`${o.ad} ${o.sinif} ${o.telefon}`).includes(q));
+  }
+  kayit.sort(adSirala);
+
+  $("#listeOzet").textContent = q
+    ? `${kayit.length} sonuç`
+    : kayit.length ? `${kayit.length} kayıt` : "—";
+
+  liste.innerHTML = "";
+  if (!kayit.length) {
+    liste.innerHTML = `<p class="bos-liste">${
+      q ? `“${kacir(ogrenciArama)}” ile eşleşen öğrenci yok.`
+        : arsivGoster ? "Arşivde kimse yok."
+        : "Henüz öğrenci kaydı yok.<br>Yukarıdaki <b>+</b> ile ilk öğrencinizi ekleyin."
+    }</p>`;
+    return;
+  }
+
+  const sayac = new Map();
+  D.dersler.forEach((d) => sayac.set(d.ogrenci, (sayac.get(d.ogrenci) || 0) + 1));
+
+  let sonHarf = null;
+  let grup = null;
+
+  kayit.forEach((o) => {
+    const harf = (o.ad.trim()[0] || "#").toLocaleUpperCase("tr-TR");
+    if (harf !== sonHarf) {
+      sonHarf = harf;
+      grup = document.createElement("div");
+      grup.className = "grup";
+      grup.innerHTML = `<div class="harf">${kacir(harf)}</div>`;
+      liste.append(grup);
+    }
+
+    const adet = sayac.get(o.id) || 0;
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "satir" + (o.arsiv ? " satir--arsiv" : "");
+    el.title = [o.ad, o.sinif, o.ucret, o.telefon].filter(Boolean).join(" · ");
+    el.innerHTML =
+      `<span class="mono-kutu" style="--renk:${o.renk}">${kacir(baslikHarf(o.ad))}</span>` +
+      `<span class="satir__ad">${kacir(o.ad)}` +
+        (o.sinif ? `<i>${kacir(o.sinif)}</i>` : "") +
+      `</span>` +
+      (adet ? `<span class="satir__sayi" title="Bu hafta ${adet} ders">${adet}</span>` : "");
+    el.addEventListener("click", () => ogrenciPenceresiAc(o));
+    grup.append(el);
+  });
+}
+
+/* ── çalışma saatleri ────────────────────────────────────── */
+
+function saatSecenekleri(secili) {
+  let html = "";
+  for (let dk = 6 * 60; dk <= 24 * 60; dk += 30) {
+    html += `<option value="${dk}"${dk === secili ? " selected" : ""}>${ss(dk % 1440)}</option>`;
+  }
+  return html;
+}
+
+function cizSaatler() {
+  const tablo = $("#saatTablo");
+  tablo.innerHTML = "";
+
+  D.saatler.forEach((s) => {
+    const satir = document.createElement("div");
+    satir.className = "saat-satir" + (s.aktif ? "" : " saat-satir--kapali");
+    satir.innerHTML =
+      `<span class="saat-satir__gun">${GUN_KISA[s.gun]}</span>` +
+      `<button class="anahtar" aria-pressed="${!!s.aktif}" aria-label="${GUN_ADI[s.gun]} açık/kapalı"></button>` +
+      `<select class="mini-secim" data-alan="baslangic">${saatSecenekleri(s.baslangic)}</select>` +
+      `<span class="saat-satir__tire">–</span>` +
+      `<select class="mini-secim" data-alan="bitis">${saatSecenekleri(s.bitis)}</select>`;
+
+    satir.querySelector(".anahtar").addEventListener("click", () => {
+      s.aktif = s.aktif ? 0 : 1;
+      saatleriKaydet();
+    });
+    satir.querySelectorAll("select").forEach((sec) =>
+      sec.addEventListener("change", () => {
+        s[sec.dataset.alan] = Number(sec.value);
+        if (s.bitis <= s.baslangic) s.bitis = s.baslangic + 60;
+        saatleriKaydet();
+      })
+    );
+    tablo.append(satir);
+  });
+
+  const dilim = String(D.ayarlar.dilim || 60);
+  $$("#dilimSegment button").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.dilim === dilim))
+  );
+}
+
+async function saatleriKaydet() {
+  try {
+    await iste("/api/saatler", { method: "PUT", govde: { saatler: D.saatler } });
+    await yukle();
+  } catch (h) { bildir(h.message); }
+}
+
+/* ── ödemeler ────────────────────────────────────────────── */
+
+/* Tam sayılar kuruşsuz, ondalıklılar iki basamaklı: 750 ₺ · 1.250,50 ₺ */
+const para = (n) =>
+  n.toLocaleString("tr-TR", {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }) + " ₺";
+
+/* "750 ₺" · "1.500 TL" · "1.250,50" gibi serbest metinlerden sayı çıkarır. */
+function ucretCoz(deger) {
+  let s = String(deger || "").replace(/[^\d.,]/g, "");
+  if (!s) return null;
+
+  const nokta = s.lastIndexOf(".");
+  const virgul = s.lastIndexOf(",");
+
+  if (nokta > -1 && virgul > -1) {
+    // sonda duran işaret ondalık ayracıdır
+    s = virgul > nokta
+      ? s.replace(/\./g, "").replace(",", ".")
+      : s.replace(/,/g, "");
+  } else if (virgul > -1) {
+    s = s.replace(",", ".");
+  } else if (nokta > -1) {
+    // "1.500" binlik ayraç, "1.5" ondalık
+    if (nokta > 0 && s.length - nokta - 1 === 3) s = s.replace(/\./g, "");
+  }
+
+  const n = parseFloat(s);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/* Türkiye numaralarını WhatsApp'ın beklediği biçime çevirir. */
+function whatsappNo(telefon) {
+  let d = String(telefon || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.length === 10 && d[0] === "5") return "90" + d;
+  if (d.length === 11 && d[0] === "0") return "90" + d.slice(1);
+  if (d.length >= 11) return d;              // ülke kodu zaten yazılmış
+  return null;
+}
+
+/* Bu haftanın ders sayılarından ödeme satırlarını üretir. */
+function odemeSatirlari() {
+  const sayac = new Map();
+  D.dersler.forEach((d) => {
+    if (d.durum === "iptal") return;
+    const k = sayac.get(d.ogrenci) || { adet: 0, dakika: 0 };
+    k.adet += 1;
+    k.dakika += d.sure;
+    sayac.set(d.ogrenci, k);
+  });
+
+  const satirlar = [];
+  sayac.forEach((k, id) => {
+    const o = D.ogrenciler.find((x) => x.id === id);
+    if (!o) return;
+    const birim = ucretCoz(o.ucret);
+    satirlar.push({
+      o, adet: k.adet, dakika: k.dakika, birim,
+      tutar: birim === null ? 0 : birim * k.adet,
+      odendi: !!(D.odemeler || {})[String(id)],
+    });
+  });
+  satirlar.sort((a, b) => a.o.ad.localeCompare(b.o.ad, "tr"));
+  return satirlar;
+}
+
+const MESAJ_IKON =
+  `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">` +
+  `<path d="M14 7.4c0 2.9-2.7 5.3-6 5.3-.9 0-1.8-.2-2.6-.5L2 13.3l1.2-2.7C2.4 9.7 2 8.6 2 7.4 2 4.5 4.7 2.1 8 2.1s6 2.4 6 5.3Z"` +
+  ` stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>` +
+  `<circle cx="5.7" cy="7.4" r=".85" fill="currentColor"/>` +
+  `<circle cx="8" cy="7.4" r=".85" fill="currentColor"/>` +
+  `<circle cx="10.3" cy="7.4" r=".85" fill="currentColor"/></svg>`;
+
+function cizOdemeler() {
+  if (!D) return;
+  const satirlar = odemeSatirlari();
+
+  // başlıktaki hafta aralığı ve rozet
+  $("#odemePerde .pencere__ust").textContent = $("#haftaAralik").textContent;
+  const kalanSayi = satirlar.filter((s) => !s.odendi).length;
+  $("#odemeNokta").hidden = kalanSayi === 0;
+  $("#odemeBtn").title = satirlar.length
+    ? `Bu hafta ${satirlar.length} öğrenci · ${kalanSayi} ödeme bekliyor`
+    : "Bu haftanın ödemeleri";
+
+  const govde = $("#defterGovde");
+  const alt = $("#defterAlt");
+  govde.innerHTML = "";
+  alt.innerHTML = "";
+
+  $("#odemeBos").hidden = satirlar.length > 0;
+  $("#defter").hidden = satirlar.length === 0;
+  $("#odemeSerit").hidden = satirlar.length === 0;
+
+  if (!satirlar.length) {
+    $("#ucretUyari").hidden = true;
+    return;
+  }
+
+  let toplam = 0, tahsil = 0, dersToplam = 0, eksikUcret = 0;
+
+  satirlar.forEach((s) => {
+    toplam += s.tutar;
+    dersToplam += s.adet;
+    if (s.odendi) tahsil += s.tutar;
+    if (s.birim === null) eksikUcret += 1;
+
+    const no = whatsappNo(s.o.telefon);
+    const tr = document.createElement("tr");
+    tr.className = s.odendi ? "satir-odendi" : "";
+    tr.innerHTML =
+      `<td>` +
+        `<div class="defter__ad">` +
+          `<span class="mono-kutu" style="--renk:${s.o.renk}">${kacir(baslikHarf(s.o.ad))}</span>` +
+          `<span>${kacir(s.o.ad)}</span>` +
+          (s.o.sinif ? `<i>${kacir(s.o.sinif)}</i>` : "") +
+        `</div>` +
+      `</td>` +
+      `<td class="orta"><span class="defter__adet" title="${s.dakika / 60} saat">${s.adet}</span></td>` +
+      `<td class="sag">` + (s.birim === null
+        ? `<span class="defter__eksik" title="Öğrenci kaydında ders ücreti yazılı değil">Ücret yok</span>`
+        : `<span class="defter__birim">${para(s.birim)}</span>`) +
+      `</td>` +
+      `<td class="sag">` + (s.birim === null
+        ? `<span class="defter__birim">—</span>`
+        : `<span class="defter__tutar">${para(s.tutar)}</span>`) +
+      `</td>` +
+      `<td class="orta">` +
+        `<button class="onay-kutu" aria-pressed="${s.odendi}" ` +
+        `title="${s.odendi ? "Ödendi işaretini kaldır" : "Ödendi olarak işaretle"}">✓</button>` +
+      `</td>` +
+      `<td class="orta">` +
+        `<button class="mesaj"${no ? "" : " disabled"} ` +
+        `title="${no ? "WhatsApp'ta sohbeti aç" : "Telefon numarası kayıtlı değil"}">${MESAJ_IKON}</button>` +
+      `</td>`;
+
+    tr.querySelector(".onay-kutu").addEventListener("click", () =>
+      odemeDegistir(s.o.id, !s.odendi));
+    if (no) {
+      tr.querySelector(".mesaj").addEventListener("click", () =>
+        window.open("https://wa.me/" + no, "_blank", "noopener"));
+    }
+    govde.append(tr);
+  });
+
+  alt.innerHTML =
+    `<tr>` +
+      `<td class="etiket-toplam">Toplam</td>` +
+      `<td class="orta"><span class="defter__adet">${dersToplam}</span></td>` +
+      `<td></td>` +
+      `<td class="sag"><span class="defter__tutar">${para(toplam)}</span></td>` +
+      `<td colspan="2"></td>` +
+    `</tr>`;
+
+  $("#serTop").textContent = para(toplam);
+  $("#serTahsil").textContent = para(tahsil);
+  $("#serKalan").textContent = para(toplam - tahsil);
+  $("#olcekDolu").style.width = (toplam > 0 ? (tahsil / toplam) * 100 : 0) + "%";
+
+  const uyari = $("#ucretUyari");
+  uyari.hidden = eksikUcret === 0;
+  if (eksikUcret) {
+    uyari.innerHTML =
+      `<b>${eksikUcret} öğrencinin ders ücreti girilmemiş.</b> ` +
+      `Sağ paneldeki listeden öğrenciye tıklayıp <b>Ders ücreti</b> alanını doldurun; ` +
+      `tutar burada kendiliğinden hesaplanır.`;
+  }
+}
+
+async function odemeDegistir(ogrenci, odendi) {
+  try {
+    await iste("/api/odeme", {
+      method: "PUT",
+      govde: { hafta: D.haftaBasi, ogrenci, odendi: odendi ? 1 : 0 },
+    });
+    await yukle();
+    bildir(odendi ? "Ödeme alındı olarak işaretlendi." : "Ödeme işareti kaldırıldı.");
+  } catch (h) { bildir(h.message); }
+}
+
+/* ── ders penceresi ──────────────────────────────────────── */
+
+function dersPenceresiAc(ders, tarih, baslangic) {
+  seciliDers = ders;
+  yeniDers = ders ? null : { tarih, baslangic };
+
+  const gun = new Date((ders ? ders.tarih : tarih) + "T12:00:00");
+  const gunIndex = (gun.getDay() + 6) % 7;
+
+  $("#dersUst").textContent =
+    `${GUN_ADI[gunIndex]} · ${gun.getDate()} ${AY_UZUN[gun.getMonth()]}`;
+  $("#dersBaslik").textContent = ders ? "Dersi düzenle" : "Ders ekle";
+  $("#dersSil").hidden = !ders;
+
+  // başlangıç saatleri
+  const dilim = Number(D.ayarlar.dilim || 60);
+  const saat = D.saatler[gunIndex];
+  const bas = Math.min(saat.baslangic, ders ? ders.baslangic : 24 * 60);
+  const bit = Math.max(saat.bitis, ders ? ders.baslangic + dilim : 0);
+  const sec = $("#dersSaat");
+  sec.innerHTML = "";
+  for (let dk = bas; dk < bit; dk += dilim) {
+    sec.insertAdjacentHTML("beforeend", `<option value="${dk}">${ss(dk)}</option>`);
+  }
+  sec.value = String(ders ? ders.baslangic : baslangic);
+  if (!sec.value) {
+    sec.insertAdjacentHTML("afterbegin",
+      `<option value="${ders ? ders.baslangic : baslangic}">${ss(ders ? ders.baslangic : baslangic)}</option>`);
+    sec.selectedIndex = 0;
+  }
+
+  $("#dersSure").value = String(ders ? ders.sure : (D.ayarlar.varsayilan_sure || dilim));
+  $("#dersKonu").value = ders ? ders.konu : "";
+
+  secimDurum = ders ? ders.durum : "planli";
+  $$("#durumSegment button").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.durum === secimDurum))
+  );
+
+  // öğrenci seçenekleri
+  secimOgrenciId = ders ? ders.ogrenci : 0;
+  $("#dersOgrenciAra").value = "";
+  cizOgrenciSecenek();
+
+  ac("#dersPerde");
+  setTimeout(() => $(secimOgrenciId ? "#dersKonu" : "#dersOgrenciAra").focus(), 60);
+}
+
+/* Ders penceresindeki öğrenci listesini (arama filtresiyle) çizer. */
+function cizOgrenciSecenek() {
+  const kutu = $("#ogrenciSecenek");
+  const q = trKucuk($("#dersOgrenciAra").value).trim();
+
+  const secilebilir = D.ogrenciler.filter((o) => !o.arsiv || o.id === secimOgrenciId);
+  const secili = D.ogrenciler.find((o) => o.id === secimOgrenciId);
+
+  $("#ogrenciYok").hidden = secilebilir.length > 0;
+  $("#dersOgrenciAra").closest(".ara").hidden = secilebilir.length < 8;
+  $("#secimOzet").textContent = secili ? "Seçili: " + secili.ad : "";
+
+  const liste = (q
+    ? secilebilir.filter((o) => trKucuk(`${o.ad} ${o.sinif}`).includes(q))
+    : secilebilir).sort(adSirala);
+
+  kutu.innerHTML = "";
+  if (!liste.length) {
+    kutu.innerHTML = `<p class="bos-liste" style="grid-column:1/-1;padding:14px 8px">Eşleşen öğrenci yok.</p>`;
+    return;
+  }
+
+  liste.forEach((o) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "secenek";
+    b.style.setProperty("--renk", o.renk);
+    b.setAttribute("aria-pressed", String(o.id === secimOgrenciId));
+    b.title = [o.ad, o.sinif].filter(Boolean).join(" · ");
+    b.innerHTML =
+      `<span class="secenek__nokta"></span><span class="secenek__ad">${kacir(o.ad)}</span>`;
+    b.addEventListener("click", () => {
+      secimOgrenciId = o.id;
+      $$(".secenek", kutu).forEach((x) => x.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true");
+      $("#secimOzet").textContent = "Seçili: " + o.ad;
+    });
+    kutu.append(b);
+  });
+}
+
+async function dersKaydet() {
+  if (!secimOgrenciId) { bildir("Önce bir öğrenci seçin."); return; }
+  const govde = {
+    tarih: seciliDers ? seciliDers.tarih : yeniDers.tarih,
+    baslangic: Number($("#dersSaat").value),
+    sure: Number($("#dersSure").value),
+    ogrenci: secimOgrenciId,
+    konu: $("#dersKonu").value,
+    durum: secimDurum,
+  };
+  try {
+    if (seciliDers) await iste("/api/dersler/" + seciliDers.id, { method: "PUT", govde });
+    else await iste("/api/dersler", { method: "POST", govde });
+    kapat("#dersPerde");
+    await yukle();
+    bildir(seciliDers ? "Ders güncellendi." : "Ders programa eklendi.");
+  } catch (h) { bildir(h.message); }
+}
+
+async function dersSil() {
+  if (!seciliDers) return;
+  if (!confirm("Bu ders programdan silinsin mi?")) return;
+  try {
+    await iste("/api/dersler/" + seciliDers.id, { method: "DELETE" });
+    kapat("#dersPerde");
+    await yukle();
+    bildir("Ders silindi.");
+  } catch (h) { bildir(h.message); }
+}
+
+/* ── öğrenci penceresi ───────────────────────────────────── */
+
+function ogrenciPenceresiAc(ogrenci) {
+  seciliOgrenci = ogrenci || null;
+  $("#ogrBaslik").textContent = ogrenci ? ogrenci.ad : "Yeni öğrenci";
+  $("#ogrSil").hidden = !ogrenci;
+  $("#ogrAd").value = ogrenci ? ogrenci.ad : "";
+  $("#ogrSinif").value = ogrenci ? ogrenci.sinif : "";
+  $("#ogrUcret").value = ogrenci ? ogrenci.ucret : "";
+  $("#ogrTel").value = ogrenci ? ogrenci.telefon : "";
+  $("#ogrNot").value = ogrenci ? ogrenci.not_ : "";
+
+  secimArsiv = ogrenci ? ogrenci.arsiv : 0;
+  $("#arsivAlan").hidden = !ogrenci;
+  $("#ogrArsiv").setAttribute("aria-pressed", String(!!secimArsiv));
+
+  ac("#ogrPerde");
+  setTimeout(() => $("#ogrAd").focus(), 60);
+}
+
+async function ogrenciKaydet() {
+  const govde = {
+    ad: $("#ogrAd").value,
+    sinif: $("#ogrSinif").value,
+    ucret: $("#ogrUcret").value,
+    telefon: $("#ogrTel").value,
+    not_: $("#ogrNot").value,
+    arsiv: secimArsiv,
+  };
+  if (!govde.ad.trim()) { bildir("Öğrenci adı gerekli."); $("#ogrAd").focus(); return; }
+  try {
+    if (seciliOgrenci) await iste("/api/ogrenciler/" + seciliOgrenci.id, { method: "PUT", govde });
+    else await iste("/api/ogrenciler", { method: "POST", govde });
+    kapat("#ogrPerde");
+    await yukle();
+    bildir(seciliOgrenci ? "Öğrenci güncellendi." : "Öğrenci eklendi.");
+  } catch (h) { bildir(h.message); }
+}
+
+async function ogrenciSil() {
+  if (!seciliOgrenci) return;
+  if (!confirm(`"${seciliOgrenci.ad}" ve bu öğrenciye ait tüm dersler silinecek. Onaylıyor musunuz?`)) return;
+  try {
+    await iste("/api/ogrenciler/" + seciliOgrenci.id, { method: "DELETE" });
+    kapat("#ogrPerde");
+    await yukle();
+    bildir("Öğrenci silindi.");
+  } catch (h) { bildir(h.message); }
+}
+
+/* ── pencere yardımcıları ────────────────────────────────── */
+
+const ac = (s) => { $(s).hidden = false; };
+const kapat = (s) => { $(s).hidden = true; };
+const acikPencereVar = () => $$(".perde").some((p) => !p.hidden);
+
+/* ── olaylar ─────────────────────────────────────────────── */
+
+function olaylariBagla() {
+  $("#oncekiHafta").addEventListener("click", () => { aktifHafta = gunEkle(aktifHafta, -7); yukle(); });
+  $("#sonrakiHafta").addEventListener("click", () => { aktifHafta = gunEkle(aktifHafta, 7); yukle(); });
+  $("#buHafta").addEventListener("click", () => { aktifHafta = pazartesiBul(new Date()); yukle(); });
+  $("#yazdirBtn").addEventListener("click", () => window.print());
+
+  $("#kopyalaBtn").addEventListener("click", async () => {
+    if (!D.dersler.length) { bildir("Bu haftada kopyalanacak ders yok."); return; }
+    const hedef = gunEkle(aktifHafta, 7);
+    if (!confirm(`Bu haftadaki ${D.dersler.length} ders gelecek haftaya kopyalanacak.\nGelecek haftanın mevcut programı silinecek. Devam edilsin mi?`)) return;
+    try {
+      const s = await iste("/api/hafta-kopyala", { method: "POST", govde: { kaynak: aktifHafta, hedef } });
+      aktifHafta = hedef;
+      await yukle();
+      bildir(`${s.adet} ders kopyalandı.`);
+    } catch (h) { bildir(h.message); }
+  });
+
+  $("#ogrenciEkleBtn").addEventListener("click", () => ogrenciPenceresiAc(null));
+  $("#ayarBtn").addEventListener("click", () => ac("#ayarPerde"));
+  $("#odemeBtn").addEventListener("click", () => { cizOdemeler(); ac("#odemePerde"); });
+
+  // ── öğrenci arama / arşiv
+  $("#ogrenciAra").addEventListener("input", (e) => {
+    ogrenciArama = e.target.value;
+    cizOgrenciler();
+  });
+  $("#aramaTemizle").addEventListener("click", () => {
+    ogrenciArama = "";
+    $("#ogrenciAra").value = "";
+    cizOgrenciler();
+    $("#ogrenciAra").focus();
+  });
+  $("#arsivBtn").addEventListener("click", () => {
+    arsivGoster = !arsivGoster;
+    cizOgrenciler();
+    $("#ogrenciListesi").scrollTop = 0;
+  });
+  $("#dersOgrenciAra").addEventListener("input", cizOgrenciSecenek);
+  $("#arsivAlan").addEventListener("click", () => {
+    secimArsiv = secimArsiv ? 0 : 1;
+    $("#ogrArsiv").setAttribute("aria-pressed", String(!!secimArsiv));
+  });
+
+  $("#dersKaydet").addEventListener("click", dersKaydet);
+  $("#dersSil").addEventListener("click", dersSil);
+  $("#ogrKaydet").addEventListener("click", ogrenciKaydet);
+  $("#ogrSil").addEventListener("click", ogrenciSil);
+
+  $$("[data-kapat]").forEach((b) =>
+    b.addEventListener("click", () => kapat("#" + b.closest(".perde").id))
+  );
+  $$(".perde").forEach((p) =>
+    p.addEventListener("mousedown", (e) => { if (e.target === p) kapat("#" + p.id); })
+  );
+
+  $("#durumSegment").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-durum]");
+    if (!b) return;
+    secimDurum = b.dataset.durum;
+    $$("#durumSegment button").forEach((x) =>
+      x.setAttribute("aria-pressed", String(x === b))
+    );
+  });
+
+  $("#dilimSegment").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-dilim]");
+    if (!b) return;
+    try {
+      await iste("/api/ayarlar", { method: "PUT", govde: { dilim: b.dataset.dilim } });
+      await yukle();
+    } catch (h) { bildir(h.message); }
+  });
+
+  $("#ogrAd").addEventListener("keydown", (e) => { if (e.key === "Enter") ogrenciKaydet(); });
+  $("#dersKonu").addEventListener("keydown", (e) => { if (e.key === "Enter") dersKaydet(); });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { $$(".perde").forEach((p) => (p.hidden = true)); return; }
+    if (e.key === "/" && !acikPencereVar() &&
+        !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      $("#ogrenciAra").focus();
+      return;
+    }
+    if (acikPencereVar() || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    if (e.key === "ArrowLeft")  { aktifHafta = gunEkle(aktifHafta, -7); yukle(); }
+    if (e.key === "ArrowRight") { aktifHafta = gunEkle(aktifHafta, 7); yukle(); }
+    if (e.key === "t" || e.key === "T") { aktifHafta = pazartesiBul(new Date()); yukle(); }
+    if (e.key === "n" || e.key === "N") { e.preventDefault(); ogrenciPenceresiAc(null); }
+    if (e.key === "o" || e.key === "O" || e.key === "ö" || e.key === "Ö") {
+      e.preventDefault(); cizOdemeler(); ac("#odemePerde");
+    }
+  });
+}
+
+/* ── başlat ──────────────────────────────────────────────── */
+
+(async function baslat() {
+  aktifHafta = pazartesiBul(new Date());
+  olaylariBagla();
+  try {
+    await yukle();
+  } catch (h) {
+    bildir("Sunucuya bağlanılamadı: " + h.message);
+  }
+  // dakikada bir çizgiyi kaydır; gün değiştiyse haftayı tazele
+  setInterval(() => {
+    simdiCizgisiniTazele();
+    const bugun = new Date();
+    bugun.setHours(12, 0, 0, 0);
+    if (D && bugun.toISOString().slice(0, 10) !== D.bugun && !acikPencereVar()) yukle();
+  }, 60000);
+})();

@@ -1,0 +1,20 @@
+# Veritabanı — kişisel öğrenci bilgileri içerir, asla paylaşılmaz
+ders.db
+ders.db-wal
+ders.db-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.py[cod]
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editör
+.vscode/
+.idea/

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ders Programı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191818'/><text x='16' y='23' font-size='19' font-family='Georgia,serif' fill='%23F5F2EA' text-anchor='middle'>ƒ</text></svg>">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<!-- ══════════════════════════════════════════════ başlık -->
+<header class="masthead">
+  <div class="marka">
+    <span class="marka__isaret" aria-hidden="true">ƒ</span>
+    <div>
+      <h1 class="marka__ad">Ders Programı</h1>
+      <p class="marka__alt">Özel matematik dersi planlayıcısı</p>
+    </div>
+  </div>
+
+  <nav class="hafta" aria-label="Hafta seçimi">
+    <button class="ok" id="oncekiHafta" title="Önceki hafta" aria-label="Önceki hafta">‹</button>
+    <div class="hafta__etiket">
+      <strong id="haftaAralik">—</strong>
+      <span id="haftaNot">—</span>
+    </div>
+    <button class="ok" id="sonrakiHafta" title="Sonraki hafta" aria-label="Sonraki hafta">›</button>
+    <button class="dugme dugme--sade" id="buHafta">Bu hafta</button>
+  </nav>
+
+  <div class="olcum" id="olcum">
+    <div class="olcum__birim"><b id="statDers">0</b><span>ders</span></div>
+    <div class="olcum__ayrac" aria-hidden="true"></div>
+    <div class="olcum__birim"><b id="statSaat">0</b><span>saat</span></div>
+    <div class="olcum__ayrac" aria-hidden="true"></div>
+    <div class="olcum__birim"><b id="statOgrenci">0</b><span>öğrenci</span></div>
+  </div>
+
+  <div class="araclar">
+    <button class="dugme dugme--vurgu" id="odemeBtn" title="Bu haftanın ödemeleri">
+      Ödemeler<span class="dugme__nokta" id="odemeNokta" hidden></span>
+    </button>
+    <button class="dugme dugme--sade" id="ayarBtn" title="Çalışma saatleri ve ders dilimi">Saatler</button>
+    <button class="dugme dugme--sade" id="kopyalaBtn" title="Bu haftanın programını gelecek haftaya kopyala">Kopyala</button>
+    <button class="dugme dugme--sade" id="yazdirBtn" title="Haftalık programı yazdır">Yazdır</button>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════ sahne -->
+<main class="sahne">
+
+  <section class="takvim" aria-label="Haftalık takvim">
+    <div class="takvim__kaydir">
+      <div class="izgara" id="izgara"></div>
+    </div>
+    <p class="takvim__ipucu">Boş bir saate tıklayarak ders ekleyin · Dolu bir derse tıklayarak düzenleyin</p>
+  </section>
+
+  <!-- ── öğrenci rayı ────────────────────────────────────── -->
+  <aside class="ray" aria-label="Öğrenciler">
+
+    <header class="ray__bas">
+      <h2>Öğrenciler <span class="ray__sayi" id="ogrenciSayisi">0</span></h2>
+      <button class="ekle" id="ogrenciEkleBtn" title="Yeni öğrenci (N)">+</button>
+    </header>
+
+    <div class="ara">
+      <svg class="ara__ikon" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M10.6 10.6 L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <input id="ogrenciAra" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Ada, sınıfa veya telefona göre ara…" aria-label="Öğrenci ara">
+      <button class="ara__temizle" id="aramaTemizle" hidden aria-label="Aramayı temizle">✕</button>
+    </div>
+
+    <div class="liste" id="ogrenciListesi"></div>
+
+    <footer class="ray__alt">
+      <button class="dugme dugme--sade dugme--kucuk" id="arsivBtn">Arşiv</button>
+      <span class="ray__ipucu" id="listeOzet">—</span>
+    </footer>
+
+  </aside>
+</main>
+
+<!-- ══════════════════════════════════════════════ ders penceresi -->
+<div class="perde" id="dersPerde" hidden>
+  <div class="pencere" role="dialog" aria-modal="true" aria-labelledby="dersBaslik">
+    <header class="pencere__bas">
+      <div>
+        <p class="pencere__ust" id="dersUst">—</p>
+        <h3 id="dersBaslik">Ders ekle</h3>
+      </div>
+      <button class="kapat" data-kapat aria-label="Kapat">✕</button>
+    </header>
+
+    <div class="pencere__govde">
+      <div class="alan">
+        <div class="alan__bas">
+          <label class="etiket">Öğrenci</label>
+          <span class="etiket etiket--sade" id="secimOzet"></span>
+        </div>
+        <div class="ara ara--pencere">
+          <svg class="ara__ikon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M10.6 10.6 L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <input id="dersOgrenciAra" type="search" autocomplete="off" spellcheck="false"
+                 placeholder="Öğrenci ara…" aria-label="Öğrenci ara">
+        </div>
+        <div class="secenekler" id="ogrenciSecenek"></div>
+        <p class="bos-uyari" id="ogrenciYok" hidden>
+          Henüz öğrenci yok. Sağ taraftaki <b>Öğrenciler</b> bölümünden ekleyin.
+        </p>
+      </div>
+
+      <div class="ikili">
+        <div class="alan">
+          <label class="etiket" for="dersSaat">Başlangıç</label>
+          <select id="dersSaat" class="girdi"></select>
+        </div>
+        <div class="alan">
+          <label class="etiket" for="dersSure">Süre</label>
+          <select id="dersSure" class="girdi">
+            <option value="30">30 dakika</option>
+            <option value="45">45 dakika</option>
+            <option value="60">60 dakika</option>
+            <option value="90">90 dakika</option>
+            <option value="120">120 dakika</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="alan">
+        <label class="etiket" for="dersKonu">Konu</label>
+        <input id="dersKonu" class="girdi" type="text" maxlength="200"
+               placeholder="Türev · Limit · Deneme çözümü…" autocomplete="off">
+      </div>
+
+      <div class="alan">
+        <label class="etiket">Durum</label>
+        <div class="segment segment--genis" id="durumSegment">
+          <button data-durum="planli">Planlı</button>
+          <button data-durum="yapildi">Yapıldı</button>
+          <button data-durum="iptal">İptal</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="pencere__alt">
+      <button class="dugme dugme--tehlike" id="dersSil" hidden>Sil</button>
+      <span class="bosluk"></span>
+      <button class="dugme dugme--sade" data-kapat>Vazgeç</button>
+      <button class="dugme dugme--dolu" id="dersKaydet">Kaydet</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ öğrenci penceresi -->
+<div class="perde" id="ogrPerde" hidden>
+  <div class="pencere pencere--dar" role="dialog" aria-modal="true" aria-labelledby="ogrBaslik">
+    <header class="pencere__bas">
+      <div>
+        <p class="pencere__ust">Öğrenci kaydı</p>
+        <h3 id="ogrBaslik">Yeni öğrenci</h3>
+      </div>
+      <button class="kapat" data-kapat aria-label="Kapat">✕</button>
+    </header>
+
+    <div class="pencere__govde">
+      <div class="alan">
+        <label class="etiket" for="ogrAd">Ad soyad</label>
+        <input id="ogrAd" class="girdi" type="text" maxlength="60" autocomplete="off"
+               placeholder="Örn. Elif Yıldırım">
+      </div>
+      <div class="ikili">
+        <div class="alan">
+          <label class="etiket" for="ogrSinif">Sınıf</label>
+          <input id="ogrSinif" class="girdi" type="text" maxlength="30"
+                 placeholder="12. sınıf" autocomplete="off">
+        </div>
+        <div class="alan">
+          <label class="etiket" for="ogrUcret">Ders ücreti</label>
+          <input id="ogrUcret" class="girdi" type="text" maxlength="20"
+                 placeholder="750 ₺" autocomplete="off">
+        </div>
+      </div>
+      <div class="alan">
+        <label class="etiket" for="ogrTel">Telefon</label>
+        <input id="ogrTel" class="girdi" type="text" maxlength="30"
+               placeholder="05__ ___ __ __" autocomplete="off">
+      </div>
+      <div class="alan">
+        <label class="etiket" for="ogrNot">Not</label>
+        <textarea id="ogrNot" class="girdi" rows="3" maxlength="400"
+                  placeholder="Veli iletişimi, hedef, eksik konular…"></textarea>
+      </div>
+
+      <div class="onay" id="arsivAlan" hidden>
+        <button class="anahtar" id="ogrArsiv" type="button" aria-pressed="false"
+                aria-label="Arşive taşı"></button>
+        <span>
+          <b>Arşive taşı</b>
+          <i>Ders almayan öğrenciler listeden gizlenir, kayıtları ve geçmiş dersleri silinmez.</i>
+        </span>
+      </div>
+    </div>
+
+    <footer class="pencere__alt">
+      <button class="dugme dugme--tehlike" id="ogrSil" hidden>Sil</button>
+      <span class="bosluk"></span>
+      <button class="dugme dugme--sade" data-kapat>Vazgeç</button>
+      <button class="dugme dugme--dolu" id="ogrKaydet">Kaydet</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ ayarlar penceresi -->
+<div class="perde" id="ayarPerde" hidden>
+  <div class="pencere pencere--dar" role="dialog" aria-modal="true" aria-labelledby="ayarBaslik">
+    <header class="pencere__bas">
+      <div>
+        <p class="pencere__ust">Program ayarları</p>
+        <h3 id="ayarBaslik">Çalışma saatleri</h3>
+      </div>
+      <button class="kapat" data-kapat aria-label="Kapat">✕</button>
+    </header>
+
+    <div class="pencere__govde">
+      <div class="alan">
+        <label class="etiket">Ders dilimi</label>
+        <div class="segment segment--genis" id="dilimSegment">
+          <button data-dilim="30">30 dk</button>
+          <button data-dilim="45">45 dk</button>
+          <button data-dilim="60">60 dk</button>
+          <button data-dilim="90">90 dk</button>
+        </div>
+      </div>
+
+      <div class="alan">
+        <label class="etiket">Günlük çalışma aralığı</label>
+        <div class="saat-tablo" id="saatTablo"></div>
+      </div>
+    </div>
+
+    <footer class="pencere__alt">
+      <span class="ray__ipucu">Değişiklikler anında kaydedilir.</span>
+      <span class="bosluk"></span>
+      <button class="dugme dugme--dolu" data-kapat>Kapat</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ ödemeler penceresi -->
+<div class="perde" id="odemePerde" hidden>
+  <div class="pencere pencere--defter" role="dialog" aria-modal="true" aria-labelledby="odemeBaslik">
+    <header class="pencere__bas">
+      <div>
+        <p class="pencere__ust">Haftalık tahsilat</p>
+        <h3 id="odemeBaslik">Ödemeler</h3>
+      </div>
+      <button class="kapat" data-kapat aria-label="Kapat">✕</button>
+    </header>
+
+    <div class="serit" id="odemeSerit">
+      <div class="serit__kalem">
+        <span>Toplam</span><b id="serTop">—</b>
+      </div>
+      <div class="serit__kalem serit__kalem--tamam">
+        <span>Tahsil edilen</span><b id="serTahsil">—</b>
+      </div>
+      <div class="serit__kalem serit__kalem--kalan">
+        <span>Kalan</span><b id="serKalan">—</b>
+      </div>
+      <div class="olcek" id="olcek" role="img" aria-label="Tahsilat oranı">
+        <i id="olcekDolu"></i>
+      </div>
+    </div>
+
+    <div class="pencere__govde pencere__govde--defter">
+      <table class="defter" id="defter">
+        <thead>
+          <tr>
+            <th scope="col">Öğrenci</th>
+            <th scope="col" class="orta">Ders</th>
+            <th scope="col" class="sag">Birim</th>
+            <th scope="col" class="sag">Tutar</th>
+            <th scope="col" class="orta"><span class="gizli-metin">Ödendi</span>✓</th>
+            <th scope="col" class="orta"><span class="gizli-metin">Mesaj</span></th>
+          </tr>
+        </thead>
+        <tbody id="defterGovde"></tbody>
+        <tfoot id="defterAlt"></tfoot>
+      </table>
+      <p class="bos-uyari" id="odemeBos" hidden>Bu hafta ders yapan öğrenci yok.</p>
+      <p class="defter__not" id="ucretUyari" hidden></p>
+    </div>
+
+    <footer class="pencere__alt">
+      <span class="ray__ipucu">İptal edilen dersler ücrete katılmaz.</span>
+      <span class="bosluk"></span>
+      <button class="dugme dugme--dolu" data-kapat>Kapat</button>
+    </footer>
+  </div>
+</div>
+
+<div class="bildirim" id="bildirim" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
