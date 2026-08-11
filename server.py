@@ -459,11 +459,11 @@ def calistir():
         sys.exit(1)
 
     adres_metni = "http://localhost:%d" % PORT
-    print("\n  ┌─────────────────────────────────────────┐")
-    print("  │  DERS PROGRAMI çalışıyor                │")
-    print("  │  %-37s │" % adres_metni)
-    print("  │  Kapatmak için:  Ctrl + C               │")
-    print("  └─────────────────────────────────────────┘")
+    print("\n  ┌───────────────────────────────────────────┐")
+    print("  │  DERS PROGRAMI çalışıyor   @keykitmedia   │")
+    print("  │  %-37s    │" % adres_metni)
+    print("  │  Kapatmak için:  Ctrl + C                 │")
+    print("  └───────────────────────────────────────────┘")
     print("  Veritabanı: %s\n" % DB_PATH)
 
     if "--tarayicisiz" not in sys.argv:
