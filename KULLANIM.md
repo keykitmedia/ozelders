@@ -108,9 +108,42 @@ Programınız her hafta benzerse **Kopyala** düğmesi görüntülenen haftanın
 tüm derslerini gelecek haftaya taşır. (Gelecek haftanın mevcut programının üzerine yazar,
 kopyalanan derslerin durumu "Planlı" olarak sıfırlanır.)
 
-### 7. Yazdırın
-**Yazdır** düğmesi haftalık programı yatay sayfaya, sağ panel olmadan temiz biçimde basar.
-Buradan PDF olarak da kaydedebilirsiniz.
+### 7. Öğrenciye çalışma programı hazırlayın
+Sağ üstteki **Çalışma Planı** düğmesine basın. Bu, öğrencinize verebileceğiniz
+haftalık çalışma programını hazırladığınız ayrı bir ekrandır.
+
+- Üstteki listeden **hangi öğrenci** için hazırladığınızı seçin
+- Boş bir saate tıklayın, **ders adını** yazın (Matematik, TYT Deneme, Soru çözümü…)
+- Altına isterseniz **konu** ekleyin (Türev, 40 soru, Kitap s. 120-135…) — zorunlu değil
+- Daha önce yazdığınız ders adları hazır düğmeler olarak çıkar, tek tıkla seçersiniz
+- Yazdığınız bir derse tıklayarak düzenleyebilir veya silebilirsiniz
+- **Takvime dön** ile ders programınıza geri dönersiniz
+
+Her öğrencinin **kendi kalıcı programı** vardır; haftaya bağlı değildir.
+Bir kez hazırlarsınız, öğrenci devam ettiği sürece durur, istediğinizde
+güncelleyip yeniden yazdırırsınız.
+
+Ekranın sağındaki **Yazdır** düğmesi bu programı basar.
+
+### 8. Yazdırın
+Her iki ekranın da kendi **Yazdır** düğmesi vardır ve çıktı **her zaman tek sayfaya
+sığar** — programınız ne kadar dolu olursa olsun ikinci sayfaya taşmaz.
+
+Kağıtta şunlar bulunur:
+
+- Sol üstte **logonuz** ve "Muhammet Hoca · Matematik" yazısı
+- Sağ üstte hangi belge olduğu ve hafta (ya da öğrenci adı)
+- En altta yan yana **YouTube, Instagram ve TikTok** hesaplarınız
+
+Yazdırma penceresinde hedef olarak **"PDF olarak kaydet"** seçerseniz dosya olarak
+saklayabilir, WhatsApp'tan gönderebilirsiniz.
+
+> **Logoyu değiştirmek:** `web` klasöründeki `logo.png` dosyasını kendi logonuzla
+> değiştirmeniz yeterli. Kare olmak zorunda değil; yüksekliğe göre oranı korunarak
+> ölçeklenir. Arka planı saydam (PNG) olursa daha temiz görünür.
+>
+> **Hesap adlarını değiştirmek:** `web/index.html` dosyasında en altta
+> `bs__hesap` yazan üç satırda hesap adları düz metin olarak durur.
 
 ### Klavye kısayolları
 
@@ -119,6 +152,7 @@ Buradan PDF olarak da kaydedebilirsiniz.
 | `←` `→` | Önceki / sonraki hafta |
 | `T` | Bu haftaya dön |
 | `Ö` | Ödemeler |
+| `Ctrl/⌘ + P` | Açık olan ekranı yazdır |
 | `N` | Yeni öğrenci |
 | `/` | Öğrenci aramaya geç |
 | `Esc` | Açık pencereyi kapat |

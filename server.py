@@ -97,6 +97,18 @@ def veritabanini_hazirla():
                 deger   TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS plan_dersleri (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                ogrenci   INTEGER NOT NULL REFERENCES ogrenciler(id) ON DELETE CASCADE,
+                gun       INTEGER NOT NULL,
+                baslangic INTEGER NOT NULL,
+                sure      INTEGER NOT NULL DEFAULT 60,
+                ders      TEXT    NOT NULL,
+                konu      TEXT    DEFAULT ''
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_plan_ogrenci ON plan_dersleri(ogrenci);
+
             CREATE TABLE IF NOT EXISTS odemeler (
                 hafta   TEXT    NOT NULL,
                 ogrenci INTEGER NOT NULL REFERENCES ogrenciler(id) ON DELETE CASCADE,
@@ -312,6 +324,53 @@ def api(yol, yontem, govde, sorgu):
             if yontem == "DELETE" and kimlik:
                 with conn:
                     conn.execute("DELETE FROM dersler WHERE id=?", (kimlik,))
+                return 200, {"tamam": True}
+        finally:
+            conn.close()
+
+    # ---- çalışma planı (öğrenciye özel, haftaya bağlı değil)
+    if kok == "plan":
+        conn = baglan()
+        try:
+            if yontem == "GET":
+                ogrenci = sayi((sorgu.get("ogrenci") or ["0"])[0], 0)
+                satirlar = [dict(r) for r in conn.execute(
+                    "SELECT * FROM plan_dersleri WHERE ogrenci = ? "
+                    "ORDER BY gun, baslangic", (ogrenci,)
+                ).fetchall()]
+                return 200, {"plan": satirlar}
+
+            if yontem == "POST":
+                ogrenci = sayi(govde.get("ogrenci"), 0)
+                ders = metin(govde.get("ders"), 60)
+                if not ogrenci or not ders:
+                    return 400, {"hata": "Öğrenci ve ders adı gerekli."}
+                with conn:
+                    imlec = conn.execute(
+                        "INSERT INTO plan_dersleri (ogrenci, gun, baslangic, sure, ders, konu) "
+                        "VALUES (?,?,?,?,?,?)",
+                        (ogrenci, sayi(govde.get("gun")), sayi(govde.get("baslangic")),
+                         sayi(govde.get("sure"), 60), ders, metin(govde.get("konu"), 200)),
+                    )
+                return 200, {"id": imlec.lastrowid}
+
+            if yontem == "PUT" and kimlik:
+                ders = metin(govde.get("ders"), 60)
+                if not ders:
+                    return 400, {"hata": "Ders adı boş olamaz."}
+                with conn:
+                    conn.execute(
+                        "UPDATE plan_dersleri SET gun=?, baslangic=?, sure=?, ders=?, konu=? "
+                        "WHERE id=?",
+                        (sayi(govde.get("gun")), sayi(govde.get("baslangic")),
+                         sayi(govde.get("sure"), 60), ders,
+                         metin(govde.get("konu"), 200), kimlik),
+                    )
+                return 200, {"tamam": True}
+
+            if yontem == "DELETE" and kimlik:
+                with conn:
+                    conn.execute("DELETE FROM plan_dersleri WHERE id=?", (kimlik,))
                 return 200, {"tamam": True}
         finally:
             conn.close()

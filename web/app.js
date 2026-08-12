@@ -396,6 +396,381 @@ async function saatleriKaydet() {
   } catch (h) { bildir(h.message); }
 }
 
+/* ── çalışma planı ───────────────────────────────────────── */
+
+const PLAN_BAS = 8 * 60;      // 08:00
+const PLAN_BIT = 24 * 60;     // 24:00
+const PLAN_DILIM = 60;
+
+const HAZIR_DERSLER = ["Matematik", "Soru çözümü", "Konu tekrarı",
+                       "TYT Deneme", "AYT Deneme", "Ödev"];
+
+let gorunum = "takvim";       // "takvim" | "plan"
+let planOgrenciId = 0;
+let planVerisi = [];
+let seciliPlanDers = null;
+let yeniPlanYeri = null;      // {gun, baslangic}
+
+function gorunumDegistir(hedef) {
+  gorunum = hedef;
+  $(".sahne").hidden = hedef !== "takvim";
+  $("#planSahne").hidden = hedef !== "plan";
+  $("#planBtn").textContent = hedef === "plan" ? "Takvim" : "Çalışma Planı";
+}
+
+async function planAc() {
+  gorunumDegistir("plan");
+
+  const secim = $("#planOgrenci");
+  const uygun = D.ogrenciler.filter((o) => !o.arsiv).sort(adSirala);
+
+  $("#planOgrenciYok").hidden = uygun.length > 0;
+  $(".plan__kaydir").hidden = uygun.length === 0;
+  $("#planYazdir").disabled = uygun.length === 0;
+  if (!uygun.length) { $("#planIzgara").innerHTML = ""; return; }
+
+  secim.innerHTML = uygun
+    .map((o) => `<option value="${o.id}">${kacir(o.ad)}${o.sinif ? " · " + kacir(o.sinif) : ""}</option>`)
+    .join("");
+
+  if (!uygun.some((o) => o.id === planOgrenciId)) planOgrenciId = uygun[0].id;
+  secim.value = String(planOgrenciId);
+  await planYukle();
+}
+
+async function planYukle() {
+  try {
+    const c = await iste("/api/plan?ogrenci=" + planOgrenciId);
+    planVerisi = c.plan || [];
+  } catch (h) {
+    planVerisi = [];
+    bildir(h.message);
+  }
+  cizPlan();
+}
+
+function cizPlan() {
+  const izgara = $("#planIzgara");
+  izgara.innerHTML = "";
+
+  const satirSayisi = (PLAN_BIT - PLAN_BAS) / PLAN_DILIM;
+  izgara.style.gridTemplateRows = `auto repeat(${satirSayisi}, var(--satir))`;
+
+  const toplamDk = planVerisi.reduce((t, k) => t + k.sure, 0);
+  $("#planSayac").textContent = planVerisi.length
+    ? `${planVerisi.length} ders · ${(toplamDk / 60).toFixed(toplamDk % 60 ? 1 : 0)} saat`
+    : "boş";
+
+  const kose = document.createElement("div");
+  kose.className = "kose";
+  izgara.append(kose);
+
+  GUN_ADI.forEach((ad, i) => {
+    const el = document.createElement("div");
+    el.className = "gun-bas";
+    el.style.setProperty("--i", i);
+    el.style.gridColumn = i + 2;
+    el.innerHTML = `<div class="gun-bas__ad">${ad}</div>`;
+    izgara.append(el);
+  });
+
+  for (let r = 0; r < satirSayisi; r++) {
+    const dk = PLAN_BAS + r * PLAN_DILIM;
+    const el = document.createElement("div");
+    el.className = "saat-etiket saat-etiket--tam" + (r === 0 ? " saat-etiket--ilk" : "");
+    el.style.gridColumn = 1;
+    el.style.gridRow = r + 2;
+    el.innerHTML = `<span>${ss(dk % 1440)}</span>`;
+    izgara.append(el);
+  }
+
+  // yerleşim
+  const yerlesim = new Map();
+  const kapli = new Set();
+  [...planVerisi].sort((a, b) => a.baslangic - b.baslangic).forEach((k) => {
+    const r = Math.floor((k.baslangic - PLAN_BAS) / PLAN_DILIM);
+    if (r < 0 || r >= satirSayisi) return;
+    const span = Math.max(1, Math.round(k.sure / PLAN_DILIM));
+    const anahtar = k.gun + "-" + r;
+    if (!yerlesim.has(anahtar)) yerlesim.set(anahtar, { kayitlar: [], span });
+    const y = yerlesim.get(anahtar);
+    y.kayitlar.push(k);
+    y.span = Math.max(y.span, span);
+    for (let i = 0; i < span; i++) kapli.add(k.gun + "-" + (r + i));
+  });
+
+  for (let g = 0; g < 7; g++) {
+    for (let r = 0; r < satirSayisi; r++) {
+      const anahtar = g + "-" + r;
+      const dk = PLAN_BAS + r * PLAN_DILIM;
+
+      if (yerlesim.has(anahtar)) {
+        const y = yerlesim.get(anahtar);
+        const kutu = document.createElement("div");
+        kutu.style.gridColumn = g + 2;
+        kutu.style.gridRow = `${r + 2} / span ${Math.min(y.span, satirSayisi - r)}`;
+        kutu.style.display = "flex";
+        kutu.style.flexDirection = "column";
+        kutu.style.borderRight = "1px solid var(--cetvel)";
+        kutu.style.minHeight = "0";
+        const kisa = y.span < 2 || y.kayitlar.length > 1;
+        y.kayitlar.forEach((k) => kutu.append(planKutusu(k, kisa)));
+        izgara.append(kutu);
+        continue;
+      }
+      if (kapli.has(anahtar)) continue;
+
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "hucre hucre--tam hucre--acik";
+      el.style.setProperty("--i", g);
+      el.style.gridColumn = g + 2;
+      el.style.gridRow = r + 2;
+      el.title = `${GUN_ADI[g]} ${ss(dk % 1440)} — ders yaz`;
+      el.addEventListener("click", () => planDersPenceresiAc(null, g, dk));
+      izgara.append(el);
+    }
+  }
+}
+
+function planKutusu(kayit, kisa) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "plan-ders" + (kisa ? " plan-ders--kisa" : "");
+  el.innerHTML =
+    `<span class="plan-ders__saat">${ss(kayit.baslangic % 1440)} – ${ss((kayit.baslangic + kayit.sure) % 1440)}</span>` +
+    `<span class="plan-ders__ad">${kacir(kayit.ders)}</span>` +
+    (kayit.konu ? `<span class="plan-ders__konu">${kacir(kayit.konu)}</span>` : "");
+  el.addEventListener("click", () => planDersPenceresiAc(kayit));
+  return el;
+}
+
+function planDersPenceresiAc(kayit, gun, baslangic) {
+  seciliPlanDers = kayit;
+  yeniPlanYeri = kayit ? null : { gun, baslangic };
+
+  const g = kayit ? kayit.gun : gun;
+  $("#planDersUst").textContent = GUN_ADI[g];
+  $("#planDersBaslik").textContent = kayit ? "Dersi düzenle" : "Ders ekle";
+  $("#planDersSil").hidden = !kayit;
+
+  const sec = $("#planDersSaat");
+  sec.innerHTML = "";
+  for (let dk = PLAN_BAS; dk < PLAN_BIT; dk += PLAN_DILIM) {
+    sec.insertAdjacentHTML("beforeend", `<option value="${dk}">${ss(dk % 1440)}</option>`);
+  }
+  sec.value = String(kayit ? kayit.baslangic : baslangic);
+
+  $("#planDersAd").value = kayit ? kayit.ders : "";
+  $("#planDersKonu").value = kayit ? kayit.konu : "";
+  $("#planDersSure").value = String(kayit ? kayit.sure : 60);
+
+  // daha önce yazılan ders adlarından hızlı seçim
+  const kullanilan = [...new Set(planVerisi.map((k) => k.ders))];
+  const oneriler = [...new Set([...kullanilan, ...HAZIR_DERSLER])].slice(0, 7);
+  const kutu = $("#planOneri");
+  kutu.innerHTML = "";
+  oneriler.forEach((ad) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = ad;
+    b.addEventListener("click", () => { $("#planDersAd").value = ad; $("#planDersKonu").focus(); });
+    kutu.append(b);
+  });
+
+  ac("#planPerde");
+  setTimeout(() => $("#planDersAd").focus(), 60);
+}
+
+async function planDersKaydet() {
+  const ders = $("#planDersAd").value.trim();
+  if (!ders) { bildir("Ders adı gerekli."); $("#planDersAd").focus(); return; }
+  const govde = {
+    ogrenci: planOgrenciId,
+    gun: seciliPlanDers ? seciliPlanDers.gun : yeniPlanYeri.gun,
+    baslangic: Number($("#planDersSaat").value),
+    sure: Number($("#planDersSure").value),
+    ders,
+    konu: $("#planDersKonu").value,
+  };
+  try {
+    if (seciliPlanDers) await iste("/api/plan/" + seciliPlanDers.id, { method: "PUT", govde });
+    else await iste("/api/plan", { method: "POST", govde });
+    kapat("#planPerde");
+    await planYukle();
+    bildir(seciliPlanDers ? "Ders güncellendi." : "Ders plana eklendi.");
+  } catch (h) { bildir(h.message); }
+}
+
+async function planDersSil() {
+  if (!seciliPlanDers) return;
+  if (!confirm("Bu ders plandan silinsin mi?")) return;
+  try {
+    await iste("/api/plan/" + seciliPlanDers.id, { method: "DELETE" });
+    kapat("#planPerde");
+    await planYukle();
+    bildir("Ders silindi.");
+  } catch (h) { bildir(h.message); }
+}
+
+/* ── yazdırma sayfası ────────────────────────────────────── */
+
+const BASKI_BOY = 712;        // A4 yatay, 10 mm kenar boşluğu
+
+/* Kağıda birebir sığan tek sayfalık çıktı kurar.
+   Antet ve alt bilgi HTML'de sabittir; burada yalnızca başlık ve tablo
+   tazelenir — böylece logo <img> öğesi yeniden yüklenmek zorunda kalmaz. */
+function baskiKur(tur) {
+  const veri = tur === "plan" ? baskiPlanVerisi() : baskiTakvimVerisi();
+  if (!veri) return false;
+
+  const { baslik, altbaslik, sutunlar, satirDk, kayitlar, kapaliMi } = veri;
+
+  // satır yüksekliğine göre yazı boyutları — çıktı her zaman tek sayfa
+  const govdeYuk = BASKI_BOY - 62 - 36;
+  const satirYuk = Math.max(15, (govdeYuk - 24) / satirDk.length);
+  const adBoy = Math.min(11.5, Math.max(7, satirYuk * 0.23));
+  const konuGoster = satirYuk >= 30;
+
+  const b = $("#baski");
+  b.style.setProperty("--bs-satir", satirYuk + "px");
+  b.style.setProperty("--bs-ad", adBoy + "px");
+  b.style.setProperty("--bs-konu", adBoy * 0.8 + "px");
+  b.style.setProperty("--bs-saat", Math.min(9, Math.max(6.5, satirYuk * 0.19)) + "px");
+  b.style.setProperty("--bs-gun", Math.min(9.5, Math.max(7, satirYuk * 0.2)) + "px");
+
+  $("#bsBaslik").textContent = baslik;
+  $("#bsAltbaslik").textContent = altbaslik;
+  $("#baski .bs__tablo").outerHTML =
+    baskiTablosu(sutunlar, satirDk, kayitlar, kapaliMi, konuGoster);
+  return true;
+}
+
+function baskiTablosu(sutunlar, satirDk, kayitlar, kapaliMi, konuGoster) {
+  const n = satirDk.length;
+  const dilim = n > 1 ? satirDk[1] - satirDk[0] : 60;
+
+  const yerlesim = new Map();
+  const kapli = new Set();
+  [...kayitlar].sort((a, b) => a.baslangic - b.baslangic).forEach((k) => {
+    const r = Math.round((k.baslangic - satirDk[0]) / dilim);
+    if (r < 0 || r >= n) return;
+    const span = Math.max(1, Math.min(Math.round(k.sure / dilim), n - r));
+    const anahtar = k.gun + "-" + r;
+    if (!yerlesim.has(anahtar)) yerlesim.set(anahtar, { kayitlar: [], span });
+    const y = yerlesim.get(anahtar);
+    y.kayitlar.push(k);
+    y.span = Math.max(y.span, span);
+    for (let i = 0; i < span; i++) kapli.add(k.gun + "-" + (r + i));
+  });
+
+  let html = `<table class="bs__tablo"><thead><tr><th class="bs__gun--saat"></th>` +
+    sutunlar.map((s) =>
+      `<th><span class="bs__gunad">${kacir(s.ad)}</span>` +
+      (s.alt ? `<span class="bs__guntarih">${kacir(s.alt)}</span>` : "") + `</th>`).join("") +
+    `</tr></thead><tbody>`;
+
+  for (let r = 0; r < n; r++) {
+    html += `<tr><td class="bs__saat">${ss(satirDk[r] % 1440)}</td>`;
+    for (let g = 0; g < sutunlar.length; g++) {
+      const anahtar = g + "-" + r;
+      if (yerlesim.has(anahtar)) {
+        const y = yerlesim.get(anahtar);
+        html += `<td rowspan="${y.span}">` + y.kayitlar.map((k) =>
+          `<div class="bh${k.iptal ? " bh--iptal" : ""}"` +
+          (k.renk ? ` style="border-left-color:${k.renk}"` : "") + `>` +
+            `<b class="bh__ad">${kacir(k.ad)}</b>` +
+            (konuGoster && k.konu ? `<i class="bh__konu">${kacir(k.konu)}</i>` : "") +
+          `</div>`).join("") + `</td>`;
+        continue;
+      }
+      if (kapli.has(anahtar)) continue;
+      const kapali = kapaliMi ? kapaliMi(g, satirDk[r]) : false;
+      html += `<td${kapali ? ' class="bs__kapali"' : ""}></td>`;
+    }
+    html += `</tr>`;
+  }
+  return html + `</tbody></table>`;
+}
+
+function baskiTakvimVerisi() {
+  if (!D) return null;
+  const dilim = Number(D.ayarlar.dilim || 60);
+  const acik = D.saatler.filter((s) => s.aktif);
+  let enAz = acik.length ? Math.min(...acik.map((s) => s.baslangic)) : 9 * 60;
+  let enCok = acik.length ? Math.max(...acik.map((s) => s.bitis)) : 18 * 60;
+  D.dersler.forEach((d) => {
+    enAz = Math.min(enAz, d.baslangic);
+    enCok = Math.max(enCok, d.baslangic + d.sure);
+  });
+  enAz = Math.floor(enAz / dilim) * dilim;
+  enCok = Math.ceil(enCok / dilim) * dilim;
+
+  const satirDk = [];
+  for (let dk = enAz; dk < enCok; dk += dilim) satirDk.push(dk);
+
+  const ogrHarita = new Map(D.ogrenciler.map((o) => [o.id, o]));
+  const kayitlar = D.dersler.map((d) => {
+    const o = ogrHarita.get(d.ogrenci);
+    return {
+      gun: D.gunler.indexOf(d.tarih),
+      baslangic: d.baslangic, sure: d.sure,
+      ad: o ? o.ad : "—", konu: d.konu,
+      renk: o ? o.renk : "#8B857A",
+      iptal: d.durum === "iptal",
+    };
+  }).filter((k) => k.gun >= 0);
+
+  return {
+    baslik: "Haftalık Ders Programı",
+    altbaslik: $("#haftaAralik").textContent,
+    sutunlar: D.gunler.map((t, i) => {
+      const g = new Date(t + "T12:00:00");
+      return { ad: GUN_ADI[i], alt: `${g.getDate()} ${AY_KISA[g.getMonth()]}` };
+    }),
+    satirDk, kayitlar,
+    kapaliMi: (g, dk) => {
+      const s = D.saatler[g];
+      return !s.aktif || dk < s.baslangic || dk >= s.bitis;
+    },
+  };
+}
+
+function baskiPlanVerisi() {
+  const o = D.ogrenciler.find((x) => x.id === planOgrenciId);
+  if (!o) { bildir("Önce bir öğrenci seçin."); return null; }
+
+  // sayfayı boş satırlarla şişirmemek için dolu aralığa kırp
+  let enAz = PLAN_BAS, enCok = PLAN_BIT;
+  if (planVerisi.length) {
+    enAz = Math.min(...planVerisi.map((k) => k.baslangic));
+    enCok = Math.max(...planVerisi.map((k) => k.baslangic + k.sure));
+    enAz = Math.max(PLAN_BAS, Math.floor(enAz / PLAN_DILIM) * PLAN_DILIM - PLAN_DILIM);
+    enCok = Math.min(PLAN_BIT, Math.ceil(enCok / PLAN_DILIM) * PLAN_DILIM + PLAN_DILIM);
+  } else {
+    enAz = 9 * 60; enCok = 22 * 60;
+  }
+
+  const satirDk = [];
+  for (let dk = enAz; dk < enCok; dk += PLAN_DILIM) satirDk.push(dk);
+
+  return {
+    baslik: "Haftalık Çalışma Programı",
+    altbaslik: o.ad + (o.sinif ? " · " + o.sinif : ""),
+    sutunlar: GUN_ADI.map((ad) => ({ ad, alt: "" })),
+    satirDk,
+    kayitlar: planVerisi.map((k) => ({
+      gun: k.gun, baslangic: k.baslangic, sure: k.sure,
+      ad: k.ders, konu: k.konu, renk: "#191818", iptal: false,
+    })),
+    kapaliMi: null,
+  };
+}
+
+function yazdir(tur) {
+  if (baskiKur(tur)) setTimeout(() => window.print(), 60);
+}
+
 /* ── ödemeler ────────────────────────────────────────────── */
 
 /* Tam sayılar kuruşsuz, ondalıklılar iki basamaklı: 750 ₺ · 1.250,50 ₺ */
@@ -761,7 +1136,28 @@ function olaylariBagla() {
   $("#oncekiHafta").addEventListener("click", () => { aktifHafta = gunEkle(aktifHafta, -7); yukle(); });
   $("#sonrakiHafta").addEventListener("click", () => { aktifHafta = gunEkle(aktifHafta, 7); yukle(); });
   $("#buHafta").addEventListener("click", () => { aktifHafta = pazartesiBul(new Date()); yukle(); });
-  $("#yazdirBtn").addEventListener("click", () => window.print());
+  $("#yazdirBtn").addEventListener("click", () => yazdir("takvim"));
+
+  // ── çalışma planı
+  $("#planBtn").addEventListener("click", () =>
+    gorunum === "plan" ? gorunumDegistir("takvim") : planAc());
+  $("#planGeri").addEventListener("click", () => gorunumDegistir("takvim"));
+  $("#planYazdir").addEventListener("click", () => yazdir("plan"));
+  $("#planOgrenci").addEventListener("change", (e) => {
+    planOgrenciId = Number(e.target.value);
+    planYukle();
+  });
+  $("#planDersKaydet").addEventListener("click", planDersKaydet);
+  $("#planDersSil").addEventListener("click", planDersSil);
+  $("#planDersAd").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("#planDersKonu").focus();
+  });
+  $("#planDersKonu").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") planDersKaydet();
+  });
+
+  // Ctrl+P ile yazdırıldığında da doğru sayfa kurulsun
+  window.addEventListener("beforeprint", () => baskiKur(gorunum));
 
   $("#kopyalaBtn").addEventListener("click", async () => {
     if (!D.dersler.length) { bildir("Bu haftada kopyalanacak ders yok."); return; }
@@ -860,6 +1256,8 @@ function olaylariBagla() {
   olaylariBagla();
   try {
     await yukle();
+    // baskı sayfasını baştan kur: antet logosu yazdırmadan önce yüklenmiş olsun
+    baskiKur("takvim");
   } catch (h) {
     bildir("Sunucuya bağlanılamadı: " + h.message);
   }

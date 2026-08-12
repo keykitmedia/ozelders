@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<!-- yazdırma anında beklemeden basılabilmesi için antet logosu önden yüklenir -->
+<link rel="preload" as="image" href="logo.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191818'/><text x='16' y='23' font-size='19' font-family='Georgia,serif' fill='%23F5F2EA' text-anchor='middle'>ƒ</text></svg>">
 </head>
 <body>
@@ -42,6 +44,7 @@
   </div>
 
   <div class="araclar">
+    <button class="dugme dugme--sade" id="planBtn" title="Öğrenciye haftalık çalışma programı hazırla">Çalışma Planı</button>
     <button class="dugme dugme--vurgu" id="odemeBtn" title="Bu haftanın ödemeleri">
       Ödemeler<span class="dugme__nokta" id="odemeNokta" hidden></span>
     </button>
@@ -88,6 +91,121 @@
 
   </aside>
 </main>
+
+<!-- ══════════════════════════════════════════════ çalışma planı ekranı -->
+<main class="plan" id="planSahne" hidden>
+
+  <header class="plan__bas">
+    <button class="dugme dugme--sade" id="planGeri">‹ Takvime dön</button>
+
+    <div class="plan__kimlik">
+      <label class="etiket" for="planOgrenci">Öğrenci</label>
+      <select id="planOgrenci" class="girdi girdi--secim"></select>
+    </div>
+
+    <p class="plan__ipucu">
+      Boş bir saate tıklayıp ders yazın · Yazılana tıklayıp düzenleyin
+    </p>
+
+    <span class="bosluk"></span>
+    <span class="plan__sayac" id="planSayac">—</span>
+    <button class="dugme dugme--dolu" id="planYazdir">Yazdır</button>
+  </header>
+
+  <div class="plan__kaydir">
+    <div class="izgara izgara--plan" id="planIzgara"></div>
+  </div>
+
+  <p class="bos-uyari bos-uyari--plan" id="planOgrenciYok" hidden>
+    Önce en az bir öğrenci eklemelisiniz. Takvim ekranındaki sağ panelden
+    <b>+</b> ile öğrenci ekleyip buraya dönün.
+  </p>
+</main>
+
+<!-- ══════════════════════════════════════════════ plan dersi penceresi -->
+<div class="perde" id="planPerde" hidden>
+  <div class="pencere pencere--dar" role="dialog" aria-modal="true" aria-labelledby="planDersBaslik">
+    <header class="pencere__bas">
+      <div>
+        <p class="pencere__ust" id="planDersUst">—</p>
+        <h3 id="planDersBaslik">Ders ekle</h3>
+      </div>
+      <button class="kapat" data-kapat aria-label="Kapat">✕</button>
+    </header>
+
+    <div class="pencere__govde">
+      <div class="alan">
+        <label class="etiket" for="planDersAd">Ders</label>
+        <input id="planDersAd" class="girdi" type="text" maxlength="60" autocomplete="off"
+               placeholder="Matematik · TYT Deneme · Soru çözümü">
+        <div class="oneri" id="planOneri"></div>
+      </div>
+
+      <div class="alan">
+        <label class="etiket" for="planDersKonu">Konu <span class="etiket--istege">isteğe bağlı</span></label>
+        <input id="planDersKonu" class="girdi" type="text" maxlength="200" autocomplete="off"
+               placeholder="Türev · 40 soru · Kitap s. 120-135">
+      </div>
+
+      <div class="ikili">
+        <div class="alan">
+          <label class="etiket" for="planDersSaat">Başlangıç</label>
+          <select id="planDersSaat" class="girdi"></select>
+        </div>
+        <div class="alan">
+          <label class="etiket" for="planDersSure">Süre</label>
+          <select id="planDersSure" class="girdi">
+            <option value="30">30 dakika</option>
+            <option value="60">60 dakika</option>
+            <option value="90">90 dakika</option>
+            <option value="120">2 saat</option>
+            <option value="180">3 saat</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <footer class="pencere__alt">
+      <button class="dugme dugme--tehlike" id="planDersSil" hidden>Sil</button>
+      <span class="bosluk"></span>
+      <button class="dugme dugme--sade" data-kapat>Vazgeç</button>
+      <button class="dugme dugme--dolu" id="planDersKaydet">Kaydet</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ yazdırma sayfası
+     Antet ve alt bilgi sabittir (logo yeniden yüklenmesin diye);
+     yazdırırken JS yalnızca başlığı ve tabloyu tazeler. -->
+<div id="baski" aria-hidden="true">
+  <div class="bs">
+    <header class="bs__bas">
+      <img class="bs__logo" src="logo.png" alt="">
+      <div class="bs__kimlik"><b>Muhammet Hoca</b><span>Matematik</span></div>
+      <div class="bs__baslik">
+        <b id="bsBaslik">Haftalık Ders Programı</b>
+        <span id="bsAltbaslik">—</span>
+      </div>
+    </header>
+
+    <table class="bs__tablo"></table>
+
+    <footer class="bs__alt">
+      <span class="bs__hesap">
+        <svg viewBox="0 0 24 24"><rect x="1" y="4.6" width="22" height="14.8" rx="4.6" fill="currentColor"/><path d="M9.9 8.9v6.2l5.4-3.1z" fill="#fff"/></svg>
+        muhammethocammatematikk
+      </span>
+      <span class="bs__hesap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.9" y="2.9" width="18.2" height="18.2" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.3" cy="6.7" r="1.25" fill="currentColor" stroke="none"/></svg>
+        muhammethocammatematik
+      </span>
+      <span class="bs__hesap">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.6 2h2.7a5.7 5.7 0 0 0 4.5 4.4v2.8a8.5 8.5 0 0 1-4.5-1.4v6.7a5.95 5.95 0 1 1-5.2-5.9v2.85a3.15 3.15 0 1 0 2.5 3.05V2z"/></svg>
+        muhammethocammatematik
+      </span>
+    </footer>
+  </div>
+</div>
 
 <!-- ══════════════════════════════════════════════ ders penceresi -->
 <div class="perde" id="dersPerde" hidden>

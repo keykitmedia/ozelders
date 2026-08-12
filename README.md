@@ -82,10 +82,33 @@ Sağ üstteki **Ödemeler** düğmesi, o hafta ders yapan herkesi hesap defteri 
 Her gün için ayrı başlangıç/bitiş saati, ve günü tamamen kapatma anahtarı.
 Ders dilimi 30 / 45 / 60 / 90 dakika seçilebilir; takvim buna göre yeniden bölünür.
 
+### Öğrenciye çalışma programı
+
+![Çalışma planı çıktısı](gorseller/plan.png)
+
+Sağ üstteki **Çalışma Planı** düğmesi, öğrencinize verebileceğiniz haftalık çalışma
+programını hazırladığınız ayrı bir ekran açar. Öğrenciyi seçer, boş saatlere ders adını
+(Matematik, TYT Deneme, Soru çözümü…) ve isterseniz altına konuyu yazarsınız.
+
+Her öğrencinin kendi kalıcı programı olur — haftaya bağlı değildir, bir kez hazırlanır,
+gerektiğinde güncellenip yeniden yazdırılır. Daha önce yazdığınız ders adları hazır
+düğmeler olarak çıkar.
+
+### Tek sayfalık, markalı çıktı
+
+![Yazdırma çıktısı](gorseller/cikti.png)
+
+Her iki ekranın da kendi **Yazdır** düğmesi vardır ve çıktı **her zaman tek sayfaya
+sığar** — program ne kadar dolu olursa olsun ikinci sayfaya taşmaz; satır yüksekliği ve
+yazı boyutu kağıda göre kendiliğinden ayarlanır.
+
+Kağıtta sol üstte logonuz, sağ üstte belge başlığı, en altta yan yana
+YouTube / Instagram / TikTok hesaplarınız yer alır.
+Logoyu değiştirmek için `web/logo.png` dosyasını kendi logonuzla değiştirmeniz yeterli.
+
 ### Ayrıca
 
 - **Haftayı kopyala** — programınız her hafta benzerse tek tıkla gelecek haftaya taşır
-- **Yazdır** — sağ panel olmadan, yatay sayfaya temiz basar; PDF olarak da kaydedebilirsiniz
 - **Klavye kısayolları** — `←` `→` hafta, `T` bugün, `Ö` ödemeler, `N` yeni öğrenci, `/` arama, `Esc` kapat
 
 ---

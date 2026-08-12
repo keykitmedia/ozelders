@@ -169,6 +169,7 @@ body {
   grid-template-columns: minmax(0, 1fr) 344px;
   grid-template-rows: minmax(0, 1fr);
 }
+.sahne[hidden] { display: none; }
 
 /* ── takvim ───────────────────────────────────────────────── */
 
@@ -566,6 +567,100 @@ body {
 .mini-secim:hover { border-color: var(--cetvel-kuv); background: var(--kagit-3); }
 .mini-secim:focus-visible { outline: 2px solid var(--murekkep); outline-offset: 1px; }
 
+/* ═══════════════════════════════════════════════ çalışma planı ekranı */
+
+.plan {
+  height: calc(100vh - var(--bas-yuk));
+  min-height: 0;
+  display: flex; flex-direction: column;
+  animation: solmaAc .28s var(--gecis) both;
+}
+.plan[hidden] { display: none; }
+
+.plan__bas {
+  flex: none;
+  display: flex; align-items: flex-end; gap: 18px;
+  padding: 16px 26px 14px;
+  background: var(--kagit-2);
+  border-bottom: 1px solid var(--murekkep);
+}
+
+.plan__kimlik { display: flex; flex-direction: column; gap: 6px; min-width: 240px; }
+
+.girdi--secim {
+  appearance: none; cursor: pointer; padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238B857A' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center;
+  font-size: 14px; font-weight: 500;
+}
+
+.plan__ipucu {
+  margin: 0 0 7px; font-size: 11.5px; color: var(--murekkep-3);
+  line-height: 1.5; max-width: 280px;
+}
+.plan__sayac {
+  margin-bottom: 8px;
+  font-family: var(--mono); font-size: 11px; color: var(--murekkep-3);
+  letter-spacing: .02em; white-space: nowrap;
+}
+
+.plan__kaydir { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 30px; }
+
+.izgara--plan { --satir: 54px; }
+
+.bos-uyari--plan {
+  margin: 30px auto; max-width: 460px; text-align: center;
+  font-family: var(--serif); font-size: 14px; font-style: italic;
+  font-variation-settings: "opsz" 14;
+}
+
+/* plan hücresindeki ders kutusu */
+.plan-ders {
+  position: relative; z-index: 2;
+  margin: 2px 3px 2px 0;
+  padding: 5px 9px 5px 10px;
+  width: calc(100% - 3px);
+  border: none; border-left: 3px solid var(--murekkep-2);
+  border-radius: 2px; text-align: left; cursor: pointer;
+  background: var(--kagit-3);
+  font-family: var(--sans); overflow: hidden; min-height: 0;
+  display: flex; flex-direction: column; gap: 1px; flex: 1;
+  transition: transform var(--gecis), box-shadow var(--gecis);
+}
+.plan-ders:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px -3px rgba(25, 24, 24, .28);
+}
+.plan-ders__saat {
+  font-family: var(--mono); font-size: 9.5px; font-weight: 500;
+  color: var(--murekkep-3); letter-spacing: .03em;
+}
+.plan-ders__ad {
+  font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--murekkep);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.plan-ders__konu {
+  font-size: 10.5px; line-height: 1.28; color: var(--murekkep-2); min-height: 0;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+}
+.plan-ders--kisa .plan-ders__konu { -webkit-line-clamp: 1; }
+
+/* önceki ders adlarından hızlı seçim */
+.oneri { display: flex; flex-wrap: wrap; gap: 5px; }
+.oneri:empty { display: none; }
+.oneri button {
+  font-family: var(--sans); font-size: 11px; color: var(--murekkep-2);
+  padding: 3px 9px; cursor: pointer;
+  border: 1px solid var(--cetvel); border-radius: 99px; background: var(--kagit);
+  transition: var(--gecis);
+}
+.oneri button:hover { border-color: var(--murekkep); background: var(--kagit-3); color: var(--murekkep); }
+
+.etiket--istege {
+  text-transform: none; letter-spacing: 0; font-weight: 400;
+  color: var(--cetvel-kuv); margin-left: 4px;
+}
+
 /* ═══════════════════════════════════════════════ pencereler */
 
 .perde {
@@ -920,17 +1015,138 @@ select.girdi { appearance: none; cursor: pointer;
 
 /* ═══════════════════════════════════════════════ yazdırma */
 
+/* ═══════════════════════════════════════════════ yazdırma sayfası
+
+   Ekranda gizlidir. Yazdırırken JS tarafı #baski içine A4 yatay sayfaya
+   birebir sığan ayrı bir düzen kurar — böylece çıktı her zaman TEK SAYFA.
+   ─────────────────────────────────────────────────────────────────── */
+
+#baski { display: none; }
+
+/* sayfa gövdesi: A4 yatay, 10 mm kenar boşluğu → 1040 × 712 px */
+#baski .bs {
+  width: 1040px; height: 712px;
+  display: flex; flex-direction: column;
+  background: #fff; color: #191818;
+  font-family: var(--sans);
+}
+
+/* -- antet */
+#baski .bs__bas {
+  flex: none;
+  display: flex; align-items: center; gap: 13px;
+  padding-bottom: 9px; margin-bottom: 10px;
+  border-bottom: 1.5px solid #191818;
+}
+/* kendi logonuzu koyduğunuzda oranı korunur; yüksekliğe göre ölçeklenir */
+#baski .bs__logo {
+  height: 42px; width: auto; max-width: 130px;
+  flex: none; object-fit: contain;
+}
+#baski .bs__kimlik { display: flex; flex-direction: column; line-height: 1.15; }
+#baski .bs__kimlik b {
+  font-family: var(--serif); font-size: 17px; font-weight: 600;
+  letter-spacing: -.01em;
+}
+#baski .bs__kimlik span {
+  font-size: 8.5px; font-weight: 600; letter-spacing: .2em;
+  text-transform: uppercase; color: #6f6a60; margin-top: 2px;
+}
+#baski .bs__baslik { margin-left: auto; text-align: right; line-height: 1.2; }
+#baski .bs__baslik b {
+  display: block; font-size: 10px; font-weight: 600;
+  letter-spacing: .18em; text-transform: uppercase; color: #A93B22;
+}
+#baski .bs__baslik span {
+  display: block; font-family: var(--serif); font-size: 15px; margin-top: 3px;
+}
+
+/* -- tablo */
+#baski .bs__tablo {
+  flex: 1 1 auto; width: 100%;
+  border-collapse: collapse; table-layout: fixed;
+}
+#baski .bs__tablo th, #baski .bs__tablo td {
+  border: 1px solid #cec7b5; padding: 0; vertical-align: top;
+}
+#baski .bs__tablo thead th {
+  border-bottom: 1.5px solid #191818; border-top: none;
+  padding: 3px 5px 5px; text-align: left; vertical-align: bottom;
+}
+#baski .bs__tablo thead th:first-child { border-left: none; }
+#baski .bs__tablo thead th:last-child { border-right: none; }
+#baski .bs__tablo td:first-child, #baski .bs__gun--saat { border-left: none; }
+#baski .bs__tablo td:last-child, #baski .bs__tablo thead th:last-child { border-right: none; }
+#baski .bs__tablo tr:last-child td { border-bottom: none; }
+
+#baski .bs__gunad {
+  display: block; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+}
+#baski .bs__guntarih { display: block; color: #6f6a60; margin-top: 1px; }
+
+#baski .bs__saat {
+  font-family: var(--mono); color: #6f6a60; text-align: right;
+  padding: 3px 6px 0 0; white-space: nowrap;
+  font-size: var(--bs-saat, 8.5px);
+}
+#baski .bs__tablo tbody tr { height: var(--bs-satir, 40px); }
+#baski .bs__gunad { font-size: var(--bs-gun, 9px); }
+#baski .bs__guntarih { font-size: calc(var(--bs-gun, 9px) - .5px); }
+#baski .bh__ad { font-size: var(--bs-ad, 11px); }
+#baski .bh__konu { font-size: var(--bs-konu, 8.5px); }
+#baski .bs__kapali { background: #f2efe8; }
+
+/* -- hücre içeriği */
+#baski .bh {
+  height: 100%; padding: 3px 5px;
+  border-left: 2.5px solid #191818;
+  background: #fbfaf6;
+  overflow: hidden;
+}
+#baski .bh__ad {
+  display: block; font-weight: 600; line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#baski .bh__konu {
+  display: block; font-style: normal; color: #55504a; line-height: 1.25;
+  margin-top: 1px; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+#baski .bh--iptal .bh__ad { text-decoration: line-through; color: #8b857a; }
+
+/* -- alt bilgi: sosyal hesaplar */
+#baski .bs__alt {
+  flex: none;
+  display: flex; align-items: center; justify-content: center; gap: 22px;
+  padding-top: 8px; margin-top: 9px;
+  border-top: 1px solid #cec7b5;
+}
+#baski .bs__hesap {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 9px; letter-spacing: .01em; color: #3d3934;
+}
+#baski .bs__hesap svg { width: 12px; height: 12px; flex: none; }
+#baski .bs__imza {
+  margin-left: auto; font-family: var(--mono); font-size: 7.5px;
+  color: #a9a396; letter-spacing: .04em;
+}
+
 @media print {
-  @page { size: landscape; margin: 12mm; }
-  body { background: #fff; overflow: visible; }
-  .grain, .ray, .araclar, .takvim__ipucu, .ok, #buHafta, .perde, .bildirim { display: none !important; }
-  .masthead { height: auto; padding: 0 0 10px; background: #fff; box-shadow: none;
-              grid-template-columns: 1fr auto auto; animation: none; }
-  .sahne { display: block; height: auto; }
-  .takvim__kaydir { overflow: visible; padding: 0; }
-  .izgara { min-width: 0; padding: 0; }
-  .hucre--acik::after { display: none; }
-  .ders, .hucre, .gun-bas, .ray { animation: none !important; }
-  .ders { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .hucre--kapali { background: #f4f4f4; }
+  @page { size: A4 landscape; margin: 10mm; }
+
+  html, body {
+    background: #fff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  /* ekran arayüzünün tamamı gizlenir, yalnızca baskı sayfası kalır */
+  body > *:not(#baski) { display: none !important; }
+
+  #baski { display: block; }
+  #baski, #baski * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    animation: none !important;
+    transition: none !important;
+  }
 }
