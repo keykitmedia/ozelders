@@ -1023,12 +1023,16 @@ select.girdi { appearance: none; cursor: pointer;
 
 #baski { display: none; }
 
-/* sayfa gövdesi: A4 yatay, 10 mm kenar boşluğu → 1040 × 712 px */
+/* Sayfa gövdesi.
+   Genişlik kağıda göre akışkandır (A4 / Letter / Legal fark etmez, yazdırma
+   ölçeği %100 olsa bile taşmaz). Yükseklik, yatay kağıtların en kısasına
+   (A4 yatay: 718 px) sığacak biçimde sabittir — çıktı hep tek sayfa. */
 #baski .bs {
-  width: 1040px; height: 712px;
+  width: 100%; max-width: 100%; height: 712px;
   display: flex; flex-direction: column;
   background: #fff; color: #191818;
   font-family: var(--sans);
+  overflow: hidden;
 }
 
 /* -- antet */
