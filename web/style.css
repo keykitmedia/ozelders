@@ -79,11 +79,7 @@ body {
 
 .marka__isaret {
   width: 40px; height: 40px; flex: none;
-  display: grid; place-items: center;
-  background: var(--murekkep); color: var(--kagit);
-  font-family: var(--serif); font-size: 24px; line-height: 1;
-  padding-bottom: 4px;
-  border-radius: 3px;
+  border-radius: 7px; object-fit: contain; display: block;
 }
 
 .marka__ad {
@@ -661,6 +657,62 @@ body {
   color: var(--cetvel-kuv); margin-left: 4px;
 }
 
+/* ═══════════════════════════════════════════════ aranabilir seçim listesi */
+
+.sec-alan { position: relative; }
+
+.sec-liste {
+  /* pencere gövdesinin overflow'una takılmasın diye sabit konumlandırılır;
+     yeri açılırken JS tarafından hesaplanır */
+  position: fixed; z-index: 600;
+  max-height: 232px; overflow-y: auto;
+  background: var(--kagit-2);
+  border: 1px solid var(--murekkep); border-radius: 3px;
+  box-shadow: 0 14px 32px -14px rgba(25, 24, 24, .45);
+  animation: listeAc .13s var(--gecis) both;
+}
+.sec-liste[hidden] { display: none; }
+
+.sec-liste button {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  padding: 8px 12px; border: none; background: transparent;
+  font-family: var(--sans); font-size: 12.5px; line-height: 1.4;
+  color: var(--murekkep);
+  border-bottom: 1px dotted var(--cetvel);
+}
+.sec-liste button:last-child { border-bottom: none; }
+.sec-liste button:hover,
+.sec-liste button.secili { background: var(--kagit-3); box-shadow: inset 2px 0 0 var(--murekkep); }
+.sec-liste button b { font-weight: 600; background: rgba(169, 59, 34, .16); border-radius: 2px; }
+
+.sec-liste__bas {
+  padding: 7px 12px 5px;
+  font-size: 9.5px; font-weight: 600; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--murekkep-3);
+  background: var(--kagit); border-bottom: 1px solid var(--cetvel);
+  position: sticky; top: 0; z-index: 2;
+}
+.sec-liste__yeni {
+  font-style: italic; color: var(--murekkep-2);
+  font-family: var(--serif); font-variation-settings: "opsz" 14;
+}
+
+@keyframes listeAc { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ═══════════════════════════════════════════════ sürükle bırak */
+
+.ders[draggable="true"], .plan-ders[draggable="true"] { cursor: grab; }
+.ders--suruklenen, .plan-ders--suruklenen { opacity: .35; cursor: grabbing; }
+
+.hucre--hedef {
+  background: color-mix(in srgb, var(--vurgu) 12%, var(--kagit-2)) !important;
+  box-shadow: inset 0 0 0 2px var(--vurgu);
+}
+.hucre--hedef::after { opacity: 0 !important; }
+
+body.suruklerken { cursor: grabbing; }
+body.suruklerken .hucre--acik::after { opacity: 0 !important; }
+
 /* ═══════════════════════════════════════════════ pencereler */
 
 .perde {
@@ -681,7 +733,9 @@ body {
   border: 1px solid var(--murekkep);
   border-radius: 4px;
   box-shadow: 0 30px 70px -22px rgba(25, 24, 24, .55), 0 0 0 6px rgba(244, 241, 233, .35);
-  animation: pencereAc .26s cubic-bezier(.2, .9, .3, 1) both;
+  /* 'backwards': animasyon bitince transform kalmaz — aksi hâlde .pencere,
+     içindeki position:fixed açılır listeler için kapsayıcı blok olurdu */
+  animation: pencereAc .26s cubic-bezier(.2, .9, .3, 1) backwards;
   overflow: hidden;
 }
 .pencere--dar { width: min(460px, 100%); }

@@ -72,6 +72,16 @@ Takvimde **boş bir saate tıklayın**. Açılan pencerede:
 
 Var olan bir derse tıklayarak düzenleyebilir ya da silebilirsiniz.
 
+**Dersi taşımak:** ders kutusunu **tutup sürükleyin**, boş bir saatin üzerine bırakın.
+Başka bir güne ya da saate taşınır — pencereyi açıp saat değiştirmeye gerek yok.
+Hedef hücre bırakmadan önce kırmızı çerçeveyle işaretlenir. Aynı şey çalışma planı
+ekranında da çalışır.
+
+**Haftayı sıfırlamak:** üstteki **Sıfırla** düğmesi, görüntülenen haftadaki
+**tüm dersleri** siler ve o haftanın ödeme işaretlerini sıfırlar. Basınca onay
+sorulur; onaylamazsanız hiçbir şey silinmez. Öğrenci kayıtlarınız, çalışma planları
+ve diğer haftalar bu işlemden **etkilenmez**. Silme işlemi geri alınamaz.
+
 ### 4. Ödemeleri takip edin
 Sağ üstteki **Ödemeler** düğmesine basın (kısayol: `Ö`).
 Düğmenin üzerindeki kırmızı nokta, o hafta tahsil edilmemiş ödeme olduğunu gösterir.
@@ -113,11 +123,33 @@ Sağ üstteki **Çalışma Planı** düğmesine basın. Bu, öğrencinize verebi
 haftalık çalışma programını hazırladığınız ayrı bir ekrandır.
 
 - Üstteki listeden **hangi öğrenci** için hazırladığınızı seçin
-- Boş bir saate tıklayın, **ders adını** yazın (Matematik, TYT Deneme, Soru çözümü…)
-- Altına isterseniz **konu** ekleyin (Türev, 40 soru, Kitap s. 120-135…) — zorunlu değil
-- Daha önce yazdığınız ders adları hazır düğmeler olarak çıkar, tek tıkla seçersiniz
-- Yazdığınız bir derse tıklayarak düzenleyebilir veya silebilirsiniz
+- Boş bir saate tıklayın, açılan pencerede dersi ve konuyu girin
+- Yazdığınız bir derse tıklayarak düzenleyebilir, sürükleyerek taşıyabilir veya silebilirsiniz
 - **Takvime dön** ile ders programınıza geri dönersiniz
+
+#### Ders ve konu seçimi
+
+**Ders** kutusuna yazmaya başlayınca altta seçenekler çıkar — tıpkı öğrenci
+aramasındaki gibi. Listede sekiz YKS dersi (Türkçe, Matematik, Fizik, Kimya,
+Biyoloji, Tarih, Coğrafya, Din Kültürü), sık kullanılan çalışma türleri
+(Soru çözümü, Deneme analizi, Ödev…) ve daha önce kendi yazdıklarınız bulunur.
+
+**Konu** kutusu, seçtiğiniz derse göre süzülür: Matematik seçtiyseniz yalnızca
+matematik konuları, Fizik seçtiyseniz yalnızca fizik konuları çıkar. Burada da
+yazarak arayabilirsiniz — "türev" yazınca doğrudan o konuya inersiniz.
+
+**Sınav** satırından **TYT** ya da **AYT** seçerseniz konu listesi yalnızca o
+sınavın müfredatını gösterir. Seçmezseniz (Farketmez) ikisi de listelenir.
+Bu seçim yalnızca listeyi süzmek içindir, kayda yazılmaz.
+
+> **Listeden seçmek zorunlu değildir.** Her iki kutuya da istediğinizi
+> yazabilirsiniz — müfredatta olmayan bir ders adı ("Gitar dersi") ya da
+> serbest bir konu ("Kitap s. 120-135") yazmanız yeterli.
+>
+> Klavyeyle: `↓` `↑` ile seçenekler arasında gezinir, `Enter` ile seçersiniz.
+>
+> **Ders ve konu listesini değiştirmek:** `web/konular.js` dosyasını herhangi bir
+> metin düzenleyiciyle açıp ders veya konu ekleyip çıkarabilirsiniz.
 
 Her öğrencinin **kendi kalıcı programı** vardır; haftaya bağlı değildir.
 Bir kez hazırlarsınız, öğrenci devam ettiği sürece durur, istediğinizde

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css">
 <!-- yazdırma anında beklemeden basılabilmesi için antet logosu önden yüklenir -->
 <link rel="preload" as="image" href="logo.png">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191818'/><text x='16' y='23' font-size='19' font-family='Georgia,serif' fill='%23F5F2EA' text-anchor='middle'>ƒ</text></svg>">
+<link rel="icon" href="logo.png">
 </head>
 <body>
 <div class="grain" aria-hidden="true"></div>
@@ -18,7 +18,7 @@
 <!-- ══════════════════════════════════════════════ başlık -->
 <header class="masthead">
   <div class="marka">
-    <span class="marka__isaret" aria-hidden="true">ƒ</span>
+    <img class="marka__isaret" src="logo.png" alt="" aria-hidden="true">
     <div>
       <h1 class="marka__ad">Ders Programı</h1>
       <p class="marka__alt">Özel matematik dersi planlayıcısı</p>
@@ -50,6 +50,7 @@
     </button>
     <button class="dugme dugme--sade" id="ayarBtn" title="Çalışma saatleri ve ders dilimi">Saatler</button>
     <button class="dugme dugme--sade" id="kopyalaBtn" title="Bu haftanın programını gelecek haftaya kopyala">Kopyala</button>
+    <button class="dugme dugme--sade" id="sifirlaBtn" title="Bu haftanın tüm derslerini sil">Sıfırla</button>
     <button class="dugme dugme--sade" id="yazdirBtn" title="Haftalık programı yazdır">Yazdır</button>
   </div>
 </header>
@@ -135,16 +136,26 @@
 
     <div class="pencere__govde">
       <div class="alan">
-        <label class="etiket" for="planDersAd">Ders</label>
-        <input id="planDersAd" class="girdi" type="text" maxlength="60" autocomplete="off"
-               placeholder="Matematik · TYT Deneme · Soru çözümü">
-        <div class="oneri" id="planOneri"></div>
+        <label class="etiket">Sınav <span class="etiket--istege">isteğe bağlı</span></label>
+        <div class="segment segment--genis" id="sinavSegment">
+          <button data-sinav="">Farketmez</button>
+          <button data-sinav="TYT">TYT</button>
+          <button data-sinav="AYT">AYT</button>
+        </div>
       </div>
 
-      <div class="alan">
+      <div class="alan sec-alan">
+        <label class="etiket" for="planDersAd">Ders</label>
+        <input id="planDersAd" class="girdi" type="text" maxlength="60" autocomplete="off"
+               spellcheck="false" placeholder="Yazın ya da listeden seçin…">
+        <div class="sec-liste" id="dersListesi" hidden role="listbox"></div>
+      </div>
+
+      <div class="alan sec-alan">
         <label class="etiket" for="planDersKonu">Konu <span class="etiket--istege">isteğe bağlı</span></label>
         <input id="planDersKonu" class="girdi" type="text" maxlength="200" autocomplete="off"
-               placeholder="Türev · 40 soru · Kitap s. 120-135">
+               spellcheck="false" placeholder="Yazın ya da listeden seçin…">
+        <div class="sec-liste" id="konuListesi" hidden role="listbox"></div>
       </div>
 
       <div class="ikili">
@@ -430,6 +441,7 @@
 
 <div class="bildirim" id="bildirim" role="status" aria-live="polite"></div>
 
+<script src="konular.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

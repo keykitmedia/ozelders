@@ -218,7 +218,10 @@ function cizIzgara() {
       if (acik) {
         el.type = "button";
         el.title = `${GUN_ADI[g]} ${ss(dk)} — ders ekle`;
+        el.dataset.gun = g;
+        el.dataset.dk = dk;
         el.addEventListener("click", () => dersPenceresiAc(null, D.gunler[g], dk));
+        birakmaAlaniKur(el, "takvim");
       }
       izgara.append(el);
     }
@@ -272,6 +275,7 @@ function dersKutusu(ders, ogrenci, gunIndex, kisa) {
     `<span class="ders__ad">${kacir(ogrenci ? ogrenci.ad : "Silinmiş öğrenci")}</span>` +
     (ders.konu ? `<span class="ders__konu">${kacir(ders.konu)}</span>` : "");
   el.addEventListener("click", () => dersPenceresiAc(ders));
+  surukleBaslat(el, "takvim", ders.id);
   return el;
 }
 
@@ -402,14 +406,16 @@ const PLAN_BAS = 8 * 60;      // 08:00
 const PLAN_BIT = 24 * 60;     // 24:00
 const PLAN_DILIM = 60;
 
-const HAZIR_DERSLER = ["Matematik", "Soru çözümü", "Konu tekrarı",
-                       "TYT Deneme", "AYT Deneme", "Ödev"];
+/* Ders adı listesine müfredat dışı, sık kullanılan başlıklar da eklenir. */
+const EK_BASLIKLAR = ["Soru çözümü", "Konu tekrarı", "Deneme çözümü",
+                      "Deneme analizi", "Ödev", "Genel tekrar"];
 
 let gorunum = "takvim";       // "takvim" | "plan"
 let planOgrenciId = 0;
 let planVerisi = [];
 let seciliPlanDers = null;
 let yeniPlanYeri = null;      // {gun, baslangic}
+let secimSinav = "";          // "" | "TYT" | "AYT"
 
 function gorunumDegistir(hedef) {
   gorunum = hedef;
@@ -527,7 +533,10 @@ function cizPlan() {
       el.style.gridColumn = g + 2;
       el.style.gridRow = r + 2;
       el.title = `${GUN_ADI[g]} ${ss(dk % 1440)} — ders yaz`;
+      el.dataset.gun = g;
+      el.dataset.dk = dk;
       el.addEventListener("click", () => planDersPenceresiAc(null, g, dk));
+      birakmaAlaniKur(el, "plan");
       izgara.append(el);
     }
   }
@@ -542,6 +551,7 @@ function planKutusu(kayit, kisa) {
     `<span class="plan-ders__ad">${kacir(kayit.ders)}</span>` +
     (kayit.konu ? `<span class="plan-ders__konu">${kacir(kayit.konu)}</span>` : "");
   el.addEventListener("click", () => planDersPenceresiAc(kayit));
+  surukleBaslat(el, "plan", kayit.id);
   return el;
 }
 
@@ -565,18 +575,11 @@ function planDersPenceresiAc(kayit, gun, baslangic) {
   $("#planDersKonu").value = kayit ? kayit.konu : "";
   $("#planDersSure").value = String(kayit ? kayit.sure : 60);
 
-  // daha önce yazılan ders adlarından hızlı seçim
-  const kullanilan = [...new Set(planVerisi.map((k) => k.ders))];
-  const oneriler = [...new Set([...kullanilan, ...HAZIR_DERSLER])].slice(0, 7);
-  const kutu = $("#planOneri");
-  kutu.innerHTML = "";
-  oneriler.forEach((ad) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = ad;
-    b.addEventListener("click", () => { $("#planDersAd").value = ad; $("#planDersKonu").focus(); });
-    kutu.append(b);
-  });
+  secimSinav = "";
+  $$("#sinavSegment button").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.sinav === secimSinav)));
+  listeKapat("#dersListesi");
+  listeKapat("#konuListesi");
 
   ac("#planPerde");
   setTimeout(() => $("#planDersAd").focus(), 60);
@@ -610,6 +613,222 @@ async function planDersSil() {
     kapat("#planPerde");
     await planYukle();
     bildir("Ders silindi.");
+  } catch (h) { bildir(h.message); }
+}
+
+/* ── aranabilir seçim listesi ────────────────────────────────
+
+   Öğrenci aramasıyla aynı mantık: yazdıkça altta seçenekler süzülür.
+   Listeden seçmek zorunlu değildir — kendi metninizi de yazabilirsiniz.
+   ─────────────────────────────────────────────────────────── */
+
+const listeKapat = (s) => { $(s).hidden = true; };
+
+/* Eşleşen bölümü kalın gösterir. */
+function isaretle(metin, q) {
+  if (!q) return kacir(metin);
+  const yer = trKucuk(metin).indexOf(q);
+  if (yer < 0) return kacir(metin);
+  return kacir(metin.slice(0, yer)) +
+         "<b>" + kacir(metin.slice(yer, yer + q.length)) + "</b>" +
+         kacir(metin.slice(yer + q.length));
+}
+
+/* Açılır listeyi girdinin altına (yer yoksa üstüne) yerleştirir. */
+function listeyiYerlestir(girdi, liste) {
+  const r = girdi.getBoundingClientRect();
+  const altBosluk = window.innerHeight - r.bottom - 14;
+  const ustBosluk = r.top - 14;
+
+  liste.style.left = r.left + "px";
+  liste.style.width = r.width + "px";
+
+  if (altBosluk < 130 && ustBosluk > altBosluk) {
+    liste.style.top = "auto";
+    liste.style.bottom = (window.innerHeight - r.top + 4) + "px";
+    liste.style.maxHeight = Math.max(90, Math.min(232, ustBosluk)) + "px";
+  } else {
+    liste.style.bottom = "auto";
+    liste.style.top = (r.bottom + 4) + "px";
+    liste.style.maxHeight = Math.max(90, Math.min(232, altBosluk)) + "px";
+  }
+}
+
+/* Bir metin girdisine aranabilir açılır liste bağlar. */
+function secimKur(girdiSec, listeSec, seceneklerGetir, secildi) {
+  const girdi = $(girdiSec);
+  const liste = $(listeSec);
+  let imlec = -1;
+
+  function ciz() {
+    const q = trKucuk(girdi.value).trim();
+    const gruplar = seceneklerGetir(q);
+    const toplam = gruplar.reduce((t, g) => t + g.secenekler.length, 0);
+    imlec = -1;
+
+    if (!toplam) { liste.innerHTML = ""; liste.hidden = true; return; }
+
+    liste.innerHTML = gruplar.filter((g) => g.secenekler.length).map((g) =>
+      (g.baslik ? `<div class="sec-liste__bas">${kacir(g.baslik)}</div>` : "") +
+      g.secenekler.map((m) =>
+        `<button type="button" data-deger="${kacir(m)}">${isaretle(m, q)}</button>`).join("")
+    ).join("");
+
+    $$("button", liste).forEach((b) => {
+      b.addEventListener("mousedown", (e) => e.preventDefault());
+      b.addEventListener("click", () => {
+        girdi.value = b.dataset.deger;
+        liste.hidden = true;
+        if (secildi) secildi(b.dataset.deger);
+      });
+    });
+    liste.hidden = false;
+    listeyiYerlestir(girdi, liste);
+  }
+
+  function imleciTasi(yon) {
+    const dugmeler = $$("button", liste);
+    if (!dugmeler.length) return;
+    imlec = (imlec + yon + dugmeler.length) % dugmeler.length;
+    dugmeler.forEach((b, i) => b.classList.toggle("secili", i === imlec));
+    dugmeler[imlec].scrollIntoView({ block: "nearest" });
+  }
+
+  girdi.addEventListener("input", ciz);
+  // odaklanma pencere gövdesini kaydırabildiği için konumu bir kare sonra hesapla
+  girdi.addEventListener("focus", () => requestAnimationFrame(ciz));
+  // gövde kaydırılırsa ya da pencere boyutlanırsa liste girdiye yapışık kalsın
+  const tazele = () => { if (!liste.hidden) listeyiYerlestir(girdi, liste); };
+  window.addEventListener("scroll", tazele, true);
+  window.addEventListener("resize", tazele);
+  girdi.addEventListener("blur", () => setTimeout(() => { liste.hidden = true; }, 120));
+  girdi.addEventListener("keydown", (e) => {
+    if (liste.hidden) { if (e.key === "ArrowDown") ciz(); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); imleciTasi(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); imleciTasi(-1); }
+    else if (e.key === "Escape") { e.stopPropagation(); liste.hidden = true; }
+    else if (e.key === "Enter" && imlec >= 0) {
+      e.preventDefault();
+      $$("button", liste)[imlec].click();
+    }
+  });
+}
+
+/* Ders adı seçenekleri: müfredat dersleri + sık başlıklar + daha önce yazılanlar. */
+function dersSecenekleri(q) {
+  const gecmis = [...new Set(planVerisi.map((k) => k.ders))]
+    .filter((d) => !DERSLER.includes(d) && !EK_BASLIKLAR.includes(d));
+  const suz = (dizi) => dizi.filter((m) => !q || trKucuk(m).includes(q));
+  return [
+    { baslik: "Dersler", secenekler: suz(DERSLER) },
+    { baslik: "Çalışma türü", secenekler: suz(EK_BASLIKLAR) },
+    { baslik: "Daha önce yazdıklarınız", secenekler: suz(gecmis) },
+  ];
+}
+
+/* Konu seçenekleri: seçili derse ve TYT/AYT tercihine göre süzülür. */
+function konuSecenekleri(q) {
+  const ders = $("#planDersAd").value.trim();
+  const suz = (dizi) => dizi.filter((m) => !q || trKucuk(m).includes(q));
+
+  const mufredat = KONULAR[ders];
+  if (mufredat) {
+    const sinavlar = secimSinav ? [secimSinav] : ["TYT", "AYT"];
+    return sinavlar.map((sv) => ({
+      baslik: `${ders} · ${sv} konuları`,
+      secenekler: suz(mufredat[sv] || []),
+    }));
+  }
+
+  const gecmis = [...new Set(planVerisi.map((k) => k.konu).filter(Boolean))];
+  return [{ baslik: "Daha önce yazdıklarınız", secenekler: suz(gecmis) }];
+}
+
+/* ── sürükle bırak ───────────────────────────────────────────
+
+   Ders kutusu tutulup boş bir saate bırakılınca günü ve saati değişir.
+   ─────────────────────────────────────────────────────────── */
+
+let suruklenen = null;   // {tur:"takvim"|"plan", id, el}
+
+function surukleBaslat(el, tur, id) {
+  el.draggable = true;
+  el.addEventListener("dragstart", (e) => {
+    suruklenen = { tur, id, el };
+    el.classList.add(tur === "plan" ? "plan-ders--suruklenen" : "ders--suruklenen");
+    document.body.classList.add("suruklerken");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(id));
+  });
+  el.addEventListener("dragend", () => {
+    el.classList.remove("ders--suruklenen", "plan-ders--suruklenen");
+    document.body.classList.remove("suruklerken");
+    $$(".hucre--hedef").forEach((h) => h.classList.remove("hucre--hedef"));
+    suruklenen = null;
+  });
+}
+
+function birakmaAlaniKur(hucre, tur) {
+  hucre.addEventListener("dragover", (e) => {
+    if (!suruklenen || suruklenen.tur !== tur) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    hucre.classList.add("hucre--hedef");
+  });
+  hucre.addEventListener("dragleave", () => hucre.classList.remove("hucre--hedef"));
+  hucre.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    hucre.classList.remove("hucre--hedef");
+    if (!suruklenen || suruklenen.tur !== tur) return;
+    const gun = Number(hucre.dataset.gun);
+    const dk = Number(hucre.dataset.dk);
+    const id = suruklenen.id;
+    suruklenen = null;
+    if (tur === "plan") await planTasi(id, gun, dk);
+    else await dersTasi(id, gun, dk);
+  });
+}
+
+async function dersTasi(id, gun, dk) {
+  const ders = D.dersler.find((d) => d.id === id);
+  if (!ders) return;
+  try {
+    await iste("/api/dersler/" + id, { method: "PUT", govde: {
+      tarih: D.gunler[gun], baslangic: dk, sure: ders.sure,
+      ogrenci: ders.ogrenci, konu: ders.konu, durum: ders.durum,
+    }});
+    await yukle();
+    bildir(`${GUN_ADI[gun]} ${ss(dk)} saatine taşındı.`);
+  } catch (h) { bildir(h.message); }
+}
+
+async function planTasi(id, gun, dk) {
+  const k = planVerisi.find((x) => x.id === id);
+  if (!k) return;
+  try {
+    await iste("/api/plan/" + id, { method: "PUT", govde: {
+      ogrenci: planOgrenciId, gun, baslangic: dk,
+      sure: k.sure, ders: k.ders, konu: k.konu,
+    }});
+    await planYukle();
+    bildir(`${GUN_ADI[gun]} ${ss(dk % 1440)} saatine taşındı.`);
+  } catch (h) { bildir(h.message); }
+}
+
+/* ── haftayı sıfırla ─────────────────────────────────────── */
+
+async function haftaSifirla() {
+  if (!D.dersler.length) { bildir("Bu haftada silinecek ders yok."); return; }
+  const onay = confirm(
+    `${$("#haftaAralik").textContent} haftasındaki ${D.dersler.length} dersin TAMAMI silinecek.\n` +
+    `Bu haftanın ödeme işaretleri de sıfırlanacak.\n\n` +
+    `Öğrenci kayıtlarınız ve diğer haftalar etkilenmez.\n\n` +
+    `Bu işlem geri alınamaz. Emin misiniz?`);
+  if (!onay) return;
+  try {
+    const c = await iste("/api/hafta-sifirla", { method: "POST", govde: { hafta: aktifHafta } });
+    await yukle();
+    bildir(`${c.adet} ders silindi.`);
   } catch (h) { bildir(h.message); }
 }
 
@@ -1147,13 +1366,33 @@ function olaylariBagla() {
     planOgrenciId = Number(e.target.value);
     planYukle();
   });
+  $("#sifirlaBtn").addEventListener("click", haftaSifirla);
+
+  // sınav (TYT / AYT) tercihi — konu listesini süzer
+  $("#sinavSegment").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-sinav]");
+    if (!b) return;
+    secimSinav = b.dataset.sinav;
+    $$("#sinavSegment button").forEach((x) =>
+      x.setAttribute("aria-pressed", String(x === b)));
+    listeKapat("#konuListesi");
+  });
+
+  // aranabilir ders / konu listeleri
+  secimKur("#planDersAd", "#dersListesi", dersSecenekleri, () => {
+    $("#planDersKonu").value = "";
+    listeKapat("#konuListesi");
+    $("#planDersKonu").focus();
+  });
+  secimKur("#planDersKonu", "#konuListesi", konuSecenekleri);
+
   $("#planDersKaydet").addEventListener("click", planDersKaydet);
   $("#planDersSil").addEventListener("click", planDersSil);
   $("#planDersAd").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") $("#planDersKonu").focus();
+    if (e.key === "Enter" && $("#dersListesi").hidden) $("#planDersKonu").focus();
   });
   $("#planDersKonu").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") planDersKaydet();
+    if (e.key === "Enter" && $("#konuListesi").hidden) planDersKaydet();
   });
 
   // Ctrl+P ile yazdırıldığında da doğru sayfa kurulsun

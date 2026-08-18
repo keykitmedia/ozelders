@@ -402,6 +402,25 @@ def api(yol, yontem, govde, sorgu):
         finally:
             conn.close()
 
+    # ---- haftayı sıfırla
+    if kok == "hafta-sifirla" and yontem == "POST":
+        pzt = pazartesi(metin(govde.get("hafta"), 10))
+        son = (pzt + timedelta(days=6)).isoformat()
+        conn = baglan()
+        try:
+            with conn:
+                imlec = conn.execute(
+                    "DELETE FROM dersler WHERE tarih BETWEEN ? AND ?",
+                    (pzt.isoformat(), son),
+                )
+                silinen = imlec.rowcount
+                conn.execute(
+                    "DELETE FROM odemeler WHERE hafta = ?", (pzt.isoformat(),)
+                )
+            return 200, {"tamam": True, "adet": silinen}
+        finally:
+            conn.close()
+
     # ---- haftayı kopyala
     if kok == "hafta-kopyala" and yontem == "POST":
         kaynak = pazartesi(metin(govde.get("kaynak"), 10))

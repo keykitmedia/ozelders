@@ -39,10 +39,13 @@ Kime uygun:
 Günler sütun, saatler satır. Boş bir saate tıklayın, ders eklenir; dolu bir derse
 tıklayın, düzenlenir. Her öğrencinin kendi rengi vardır, programı bir bakışta okursunuz.
 
+- **Sürükle bırak:** ders kutusunu tutup başka bir güne ya da saate bırakın
 - Çalışma saatlerinizin dışı taralı görünür, yanlışlıkla oraya ders koyamazsınız
 - Bugünün sütununda ilerleyen kırmızı "şu an" çizgisi
 - Dersler **Planlı / Yapıldı / İptal** olarak işaretlenir
 - Ders süresi 30–120 dakika arası; uzun dersler takvimde hakkı kadar yer kaplar
+- **Sıfırla** düğmesi, onay sorduktan sonra o haftanın tüm derslerini temizler
+  (öğrenci kayıtları ve diğer haftalar etkilenmez)
 
 ### Ders atama
 
@@ -91,8 +94,20 @@ programını hazırladığınız ayrı bir ekran açar. Öğrenciyi seçer, boş
 (Matematik, TYT Deneme, Soru çözümü…) ve isterseniz altına konuyu yazarsınız.
 
 Her öğrencinin kendi kalıcı programı olur — haftaya bağlı değildir, bir kez hazırlanır,
-gerektiğinde güncellenip yeniden yazdırılır. Daha önce yazdığınız ders adları hazır
-düğmeler olarak çıkar.
+gerektiğinde güncellenip yeniden yazdırılır.
+
+#### YKS müfredatı yerleşik
+
+![Ders ve konu seçimi](gorseller/secim.png)
+
+Ders kutusuna yazmaya başlayınca seçenekler altta belirir; konu kutusu ise **seçtiğiniz
+derse göre süzülür** — Matematik seçtiyseniz yalnızca matematik konuları çıkar.
+**TYT / AYT** düğmesiyle listeyi tek bir sınavın müfredatına indirebilirsiniz.
+
+Sekiz ders ve **277 konu** hazır gelir (Türkçe, Matematik + Geometri, Fizik, Kimya,
+Biyoloji, Tarih, Coğrafya, Din Kültürü). Listeden seçmek zorunlu değildir; her iki
+kutuya da serbestçe yazabilirsiniz. Listeyi değiştirmek için `web/konular.js`
+dosyasını düzenlemeniz yeterli.
 
 ### Tek sayfalık, markalı çıktı
 
@@ -186,7 +201,9 @@ ozelders/
 └── web/
     ├── index.html
     ├── style.css
-    └── app.js
+    ├── app.js
+    ├── konular.js      # YKS ders ve konu listesi (düzenlenebilir)
+    └── logo.png        # antet logosu (kendi logonuzla değiştirilebilir)
 ```
 
 Uygulama, tarayıcıya statik dosyaları sunan ve `/api/*` altında JSON konuşan
