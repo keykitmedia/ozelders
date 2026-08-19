@@ -48,10 +48,24 @@
     <button class="dugme dugme--vurgu" id="odemeBtn" title="Bu haftanın ödemeleri">
       Ödemeler<span class="dugme__nokta" id="odemeNokta" hidden></span>
     </button>
-    <button class="dugme dugme--sade" id="ayarBtn" title="Çalışma saatleri ve ders dilimi">Saatler</button>
-    <button class="dugme dugme--sade" id="kopyalaBtn" title="Bu haftanın programını gelecek haftaya kopyala">Kopyala</button>
-    <button class="dugme dugme--sade" id="sifirlaBtn" title="Bu haftanın tüm derslerini sil">Sıfırla</button>
     <button class="dugme dugme--sade" id="yazdirBtn" title="Haftalık programı yazdır">Yazdır</button>
+
+    <div class="menu">
+      <button class="dugme dugme--sade dugme--menu" id="digerBtn"
+              aria-haspopup="true" aria-expanded="false" title="Diğer işlemler">Diğer</button>
+      <div class="menu__liste" id="digerListe" hidden role="menu">
+        <button type="button" role="menuitem" id="ayarBtn">
+          Çalışma saatleri<i>Günlük saat aralığı ve ders dilimi</i>
+        </button>
+        <button type="button" role="menuitem" id="kopyalaBtn">
+          Haftayı kopyala<i>Bu haftayı gelecek haftaya taşı</i>
+        </button>
+        <div class="menu__ayrac"></div>
+        <button type="button" role="menuitem" id="sifirlaBtn" class="menu__tehlike">
+          Programı sıfırla<i>Dersleri toplu olarak sil</i>
+        </button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -192,7 +206,6 @@
   <div class="bs">
     <header class="bs__bas">
       <img class="bs__logo" src="logo.png" alt="">
-      <div class="bs__kimlik"><b>Muhammet Hoca</b><span>Matematik</span></div>
       <div class="bs__baslik">
         <b id="bsBaslik">Haftalık Ders Programı</b>
         <span id="bsAltbaslik">—</span>
@@ -382,6 +395,41 @@
       <span class="ray__ipucu">Değişiklikler anında kaydedilir.</span>
       <span class="bosluk"></span>
       <button class="dugme dugme--dolu" data-kapat>Kapat</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ sıfırlama penceresi -->
+<div class="perde" id="sifirlaPerde" hidden>
+  <div class="pencere pencere--dar" role="dialog" aria-modal="true" aria-labelledby="sifirlaBaslik">
+    <header class="pencere__bas">
+      <div>
+        <p class="pencere__ust">Geri alınamaz</p>
+        <h3 id="sifirlaBaslik">Programı sıfırla</h3>
+      </div>
+      <button class="kapat" data-kapat aria-label="Kapat">✕</button>
+    </header>
+
+    <div class="pencere__govde">
+      <p class="sifirla__aciklama">
+        Silinecek olan yalnızca <b>derslerdir</b>. Öğrenci kayıtlarınız,
+        çalışma saatleriniz ve öğrencilere hazırladığınız çalışma planları etkilenmez.
+      </p>
+
+      <button type="button" class="secim-kart" id="sifirlaHafta">
+        <span class="secim-kart__ad">Yalnızca bu haftayı sıfırla</span>
+        <span class="secim-kart__alt" id="sifirlaHaftaAlt">—</span>
+      </button>
+
+      <button type="button" class="secim-kart secim-kart--tehlike" id="sifirlaTumu">
+        <span class="secim-kart__ad">Tüm haftaları sıfırla</span>
+        <span class="secim-kart__alt" id="sifirlaTumuAlt">—</span>
+      </button>
+    </div>
+
+    <footer class="pencere__alt">
+      <span class="bosluk"></span>
+      <button class="dugme dugme--sade" data-kapat>Vazgeç</button>
     </footer>
   </div>
 </div>

@@ -44,8 +44,7 @@ tıklayın, düzenlenir. Her öğrencinin kendi rengi vardır, programı bir bak
 - Bugünün sütununda ilerleyen kırmızı "şu an" çizgisi
 - Dersler **Planlı / Yapıldı / İptal** olarak işaretlenir
 - Ders süresi 30–120 dakika arası; uzun dersler takvimde hakkı kadar yer kaplar
-- **Sıfırla** düğmesi, onay sorduktan sonra o haftanın tüm derslerini temizler
-  (öğrenci kayıtları ve diğer haftalar etkilenmez)
+- **Diğer ▾** menüsünden çalışma saatleri, haftayı kopyalama ve programı sıfırlama
 
 ### Ders atama
 
@@ -124,6 +123,7 @@ Logoyu değiştirmek için `web/logo.png` dosyasını kendi logonuzla değiştir
 ### Ayrıca
 
 - **Haftayı kopyala** — programınız her hafta benzerse tek tıkla gelecek haftaya taşır
+- **Programı sıfırla** — bu haftayı ya da tüm haftaları toplu siler; öğrenciler ve çalışma planları korunur
 - **Klavye kısayolları** — `←` `→` hafta, `T` bugün, `Ö` ödemeler, `N` yeni öğrenci, `/` arama, `Esc` kapat
 
 ---

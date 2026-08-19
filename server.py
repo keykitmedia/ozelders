@@ -183,6 +183,8 @@ def durum_getir(hafta_iso):
         (gunler[0], gunler[6]),
     ).fetchone()
 
+    tum_ders = conn.execute("SELECT COUNT(*) c FROM dersler").fetchone()["c"]
+
     conn.close()
     return {
         "haftaBasi": gunler[0],
@@ -193,7 +195,7 @@ def durum_getir(hafta_iso):
         "dersler": dersler,
         "ayarlar": ayarlar,
         "odemeler": odemeler,
-        "ozet": {"ders": toplam["c"], "dakika": toplam["s"]},
+        "ozet": {"ders": toplam["c"], "dakika": toplam["s"], "tumDers": tum_ders},
     }
 
 
@@ -404,19 +406,23 @@ def api(yol, yontem, govde, sorgu):
 
     # ---- haftayı sıfırla
     if kok == "hafta-sifirla" and yontem == "POST":
-        pzt = pazartesi(metin(govde.get("hafta"), 10))
-        son = (pzt + timedelta(days=6)).isoformat()
+        tumu = bool(govde.get("tumu"))
         conn = baglan()
         try:
             with conn:
-                imlec = conn.execute(
-                    "DELETE FROM dersler WHERE tarih BETWEEN ? AND ?",
-                    (pzt.isoformat(), son),
-                )
-                silinen = imlec.rowcount
-                conn.execute(
-                    "DELETE FROM odemeler WHERE hafta = ?", (pzt.isoformat(),)
-                )
+                if tumu:
+                    silinen = conn.execute("DELETE FROM dersler").rowcount
+                    conn.execute("DELETE FROM odemeler")
+                else:
+                    pzt = pazartesi(metin(govde.get("hafta"), 10))
+                    son = (pzt + timedelta(days=6)).isoformat()
+                    silinen = conn.execute(
+                        "DELETE FROM dersler WHERE tarih BETWEEN ? AND ?",
+                        (pzt.isoformat(), son),
+                    ).rowcount
+                    conn.execute(
+                        "DELETE FROM odemeler WHERE hafta = ?", (pzt.isoformat(),)
+                    )
             return 200, {"tamam": True, "adet": silinen}
         finally:
             conn.close()

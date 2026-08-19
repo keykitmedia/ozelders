@@ -54,7 +54,7 @@ yüzlerce öğrenci ekleseniz de düzeni bozulmaz.
   panelin altındaki **Arşiv** düğmesinden ulaşırsınız. Geçmiş dersleri korunur.
 
 ### 2. Çalışma saatlerinizi ayarlayın
-Üstteki **Saatler** düğmesine basın. Açılan pencerede her gün için ayrı ayrı:
+Üstteki **Diğer ▾** menüsünden **Çalışma saatleri**'ni açın. Açılan pencerede her gün için ayrı ayrı:
 
 - anahtara basarak günü **açıp kapatabilir** (kapalı günler takvimde taralı görünür),
 - başlangıç ve bitiş saatini seçebilirsiniz.
@@ -77,10 +77,7 @@ Başka bir güne ya da saate taşınır — pencereyi açıp saat değiştirmeye
 Hedef hücre bırakmadan önce kırmızı çerçeveyle işaretlenir. Aynı şey çalışma planı
 ekranında da çalışır.
 
-**Haftayı sıfırlamak:** üstteki **Sıfırla** düğmesi, görüntülenen haftadaki
-**tüm dersleri** siler ve o haftanın ödeme işaretlerini sıfırlar. Basınca onay
-sorulur; onaylamazsanız hiçbir şey silinmez. Öğrenci kayıtlarınız, çalışma planları
-ve diğer haftalar bu işlemden **etkilenmez**. Silme işlemi geri alınamaz.
+**Dersleri toplu silmek:** **Diğer ▾ → Programı sıfırla** — ayrıntısı aşağıda 7. adımda.
 
 ### 4. Ödemeleri takip edin
 Sağ üstteki **Ödemeler** düğmesine basın (kısayol: `Ö`).
@@ -114,11 +111,27 @@ her haftanın kendi tahsilat kaydı vardır, hafta değiştirdiğinizde karışm
 Üstteki **‹ ›** okları ile hafta değiştirin, **Bu hafta** ile bugüne dönün.
 
 ### 6. Haftayı kopyalayın
-Programınız her hafta benzerse **Kopyala** düğmesi görüntülenen haftanın
+Programınız her hafta benzerse **Diğer ▾ → Haftayı kopyala** görüntülenen haftanın
 tüm derslerini gelecek haftaya taşır. (Gelecek haftanın mevcut programının üzerine yazar,
 kopyalanan derslerin durumu "Planlı" olarak sıfırlanır.)
 
-### 7. Öğrenciye çalışma programı hazırlayın
+### 7. Programı sıfırlamak
+**Diğer ▾ → Programı sıfırla** iki seçenek sunar:
+
+- **Yalnızca bu haftayı sıfırla** — ekranda görünen haftanın dersleri silinir
+- **Tüm haftaları sıfırla** — geçmiş ve gelecek dahil bütün dersler silinir
+
+Her seçeneğin yanında kaç ders silineceği yazar; silinecek ders yoksa o seçenek sönük olur.
+Onay istendikten sonra işlem yapılır ve **geri alınamaz**.
+
+> Silinen yalnızca **derslerdir**. Öğrenci kayıtlarınız, çalışma saatleriniz ve
+> öğrencilere hazırladığınız çalışma planları olduğu gibi kalır.
+>
+> Sıfırlama düğmesine bastığınızda "bu haftada ders yok" yazıyorsa, dersleriniz
+> başka bir haftadadır — **Tüm haftaları sıfırla** seçeneğini kullanın ya da
+> `←` `→` ile doğru haftaya gidin.
+
+### 8. Öğrenciye çalışma programı hazırlayın
 Sağ üstteki **Çalışma Planı** düğmesine basın. Bu, öğrencinize verebileceğiniz
 haftalık çalışma programını hazırladığınız ayrı bir ekrandır.
 
@@ -157,7 +170,7 @@ güncelleyip yeniden yazdırırsınız.
 
 Ekranın sağındaki **Yazdır** düğmesi bu programı basar.
 
-### 8. Yazdırın
+### 9. Yazdırın
 Her iki ekranın da kendi **Yazdır** düğmesi vardır ve çıktı **her zaman tek sayfaya
 sığar** — programınız ne kadar dolu olursa olsun ikinci sayfaya taşmaz.
 
@@ -173,6 +186,13 @@ saklayabilir, WhatsApp'tan gönderebilirsiniz.
 > **Logoyu değiştirmek:** `web` klasöründeki `logo.png` dosyasını kendi logonuzla
 > değiştirmeniz yeterli. Kare olmak zorunda değil; yüksekliğe göre oranı korunarak
 > ölçeklenir. Arka planı saydam (PNG) olursa daha temiz görünür.
+>
+> Antette logonun yanına ayrıca isim yazılmaz — çünkü logonuz zaten adınızı taşıyor.
+> İsimsiz bir logo kullanırsanız adınızı `web/index.html` içinde `bs__baslik`
+> bloğunun yanına ekleyebilirsiniz.
+>
+> Logoyu değiştirdikten sonra tarayıcıda **Ctrl/⌘ + Shift + R** ile sayfayı
+> yenileyin; tarayıcı eski logoyu önbellekten göstermesin.
 >
 > **Hesap adlarını değiştirmek:** `web/index.html` dosyasında en altta
 > `bs__hesap` yazan üç satırda hesap adları düz metin olarak durur.

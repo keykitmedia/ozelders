@@ -817,16 +817,40 @@ async function planTasi(id, gun, dk) {
 
 /* ── haftayı sıfırla ─────────────────────────────────────── */
 
-async function haftaSifirla() {
-  if (!D.dersler.length) { bildir("Bu haftada silinecek ders yok."); return; }
-  const onay = confirm(
-    `${$("#haftaAralik").textContent} haftasındaki ${D.dersler.length} dersin TAMAMI silinecek.\n` +
-    `Bu haftanın ödeme işaretleri de sıfırlanacak.\n\n` +
-    `Öğrenci kayıtlarınız ve diğer haftalar etkilenmez.\n\n` +
-    `Bu işlem geri alınamaz. Emin misiniz?`);
-  if (!onay) return;
+function sifirlaPenceresiAc() {
+  const buHafta = D.dersler.length;
+  const tumu = D.ozet.tumDers || 0;
+
+  const hSec = $("#sifirlaHafta");
+  hSec.disabled = buHafta === 0;
+  $("#sifirlaHaftaAlt").textContent = buHafta
+    ? `${$("#haftaAralik").textContent} · ${buHafta} ders`
+    : `${$("#haftaAralik").textContent} · bu haftada ders yok`;
+
+  const tSec = $("#sifirlaTumu");
+  tSec.disabled = tumu === 0;
+  $("#sifirlaTumuAlt").textContent = tumu
+    ? `Geçmiş ve gelecek dahil toplam ${tumu} ders`
+    : "Kayıtlı hiç ders yok";
+
+  ac("#sifirlaPerde");
+}
+
+async function sifirla(tumu) {
+  const adet = tumu ? (D.ozet.tumDers || 0) : D.dersler.length;
+  const nerede = tumu
+    ? "TÜM HAFTALARDAKİ"
+    : `${$("#haftaAralik").textContent} haftasındaki`;
+  if (!confirm(
+        `${nerede} ${adet} ders silinecek ve ödeme işaretleri sıfırlanacak.\n\n` +
+        `Öğrenci kayıtlarınız ve çalışma planları etkilenmez.\n\n` +
+        `Bu işlem geri alınamaz. Emin misiniz?`)) return;
   try {
-    const c = await iste("/api/hafta-sifirla", { method: "POST", govde: { hafta: aktifHafta } });
+    const c = await iste("/api/hafta-sifirla", {
+      method: "POST",
+      govde: tumu ? { tumu: true } : { hafta: aktifHafta },
+    });
+    kapat("#sifirlaPerde");
     await yukle();
     bildir(`${c.adet} ders silindi.`);
   } catch (h) { bildir(h.message); }
@@ -846,7 +870,8 @@ function baskiKur(tur) {
   const { baslik, altbaslik, sutunlar, satirDk, kayitlar, kapaliMi } = veri;
 
   // satır yüksekliğine göre yazı boyutları — çıktı her zaman tek sayfa
-  const govdeYuk = BASKI_BOY - 62 - 36;
+  // antet (58px logo + dolgu) ve alt bilgi payı düşülür
+  const govdeYuk = BASKI_BOY - 80 - 34;
   const satirYuk = Math.max(15, (govdeYuk - 24) / satirDk.length);
   const adBoy = Math.min(11.5, Math.max(7, satirYuk * 0.23));
   const konuGoster = satirYuk >= 30;
@@ -1366,7 +1391,25 @@ function olaylariBagla() {
     planOgrenciId = Number(e.target.value);
     planYukle();
   });
-  $("#sifirlaBtn").addEventListener("click", haftaSifirla);
+  $("#sifirlaBtn").addEventListener("click", sifirlaPenceresiAc);
+  $("#sifirlaHafta").addEventListener("click", () => sifirla(false));
+  $("#sifirlaTumu").addEventListener("click", () => sifirla(true));
+
+  // "Diğer" menüsü
+  const menuKapat = () => {
+    $("#digerListe").hidden = true;
+    $("#digerBtn").setAttribute("aria-expanded", "false");
+  };
+  $("#digerBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const acik = $("#digerListe").hidden;
+    $("#digerListe").hidden = !acik;
+    $("#digerBtn").setAttribute("aria-expanded", String(acik));
+  });
+  $$("#digerListe button").forEach((b) => b.addEventListener("click", menuKapat));
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".menu")) menuKapat();
+  });
 
   // sınav (TYT / AYT) tercihi — konu listesini süzer
   $("#sinavSegment").addEventListener("click", (e) => {
@@ -1470,7 +1513,12 @@ function olaylariBagla() {
   $("#dersKonu").addEventListener("keydown", (e) => { if (e.key === "Enter") dersKaydet(); });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { $$(".perde").forEach((p) => (p.hidden = true)); return; }
+    if (e.key === "Escape") {
+      $$(".perde").forEach((p) => (p.hidden = true));
+      $("#digerListe").hidden = true;
+      $("#digerBtn").setAttribute("aria-expanded", "false");
+      return;
+    }
     if (e.key === "/" && !acikPencereVar() &&
         !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
       e.preventDefault();
